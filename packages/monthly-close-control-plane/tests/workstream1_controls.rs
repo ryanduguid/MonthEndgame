@@ -320,6 +320,19 @@ fn cli_exceptions_log_a_refusal_without_a_keyring() {
     assert_eq!(fs::read_to_string(&audit).unwrap(), log);
 }
 
+const OTHER_FILES: [(&str, &str); 4] = [
+    ("amounts.csv", "timestamp,amount\n2026-01-01,12\n"),
+    (
+        "amounts.jsonl",
+        "{\"timestamp\":\"2026-01-01\",\"amount\":12}\n",
+    ),
+    (
+        "wrong.jsonl",
+        "timestamp,actor_hash,opaque_entity_id,action,opaque_record_ids,outcome\n",
+    ),
+    ("bad.jsonl", "{\"timestamp\":\n"),
+];
+
 #[test]
 fn an_exceptions_change_that_cannot_be_audited_is_not_made() {
     let dir = temp::TempDir::new();
@@ -332,16 +345,12 @@ fn an_exceptions_change_that_cannot_be_audited_is_not_made() {
         assert_eq!(out.status.code(), Some(1), "{rest}");
         let error = String::from_utf8(out.stderr).unwrap();
         assert!(error.contains("audit log"), "{error}");
+        error
     };
     let init = "--action init --entity-id ent_000000000000000a";
     refused(&format!("{init} --audit-log {a}"));
     refused(&format!(
         "{init} --audit-log {a} --audit-key-file {}",
-        key.display()
-    ));
-    refused(&format!(
-        "{init} --audit-log {} --audit-key-file {}",
-        no_folder.display(),
         key.display()
     ));
     assert!(!ledger.exists());
@@ -358,7 +367,15 @@ fn an_exceptions_change_that_cannot_be_audited_is_not_made() {
     refused(&format!(
         "{create} --audit-log {a} --timestamp 2026-12-07T1:2:3Z"
     ));
-    refused(&format!("{create} --audit-log {}", no_folder.display()));
+    let error = refused(&format!("{create} --audit-log {}", no_folder.display()));
+    assert!(error.contains("audit log I/O error"), "{error}");
+    for (name, other) in OTHER_FILES {
+        let path = dir.join(name);
+        fs::write(&path, other).unwrap();
+        let error = refused(&format!("{create} --audit-log {}", path.display()));
+        assert!(error.contains("not an audit log"), "{error}");
+        assert_eq!(fs::read(path).unwrap(), other.as_bytes());
+    }
     refused(&format!("{create} --audit-log {l}"));
     refused(&format!(
         "--action verify --keyring {} --audit-log {l}",
