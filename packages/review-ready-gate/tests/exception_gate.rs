@@ -452,16 +452,41 @@ fn no_ledger_text_but_an_opaque_id_reaches_a_pack() {
 }
 
 #[test]
+fn a_transaction_export_is_not_an_audit_log() {
+    let tmp = TempDir::new();
+    for (name, other) in [
+        ("amounts.csv", "timestamp,amount\n2026-01-01,12\n"),
+        (
+            "amounts.jsonl",
+            "{\"timestamp\":\"2026-01-01\",\"amount\":12}\n",
+        ),
+        (
+            "wrong.jsonl",
+            "timestamp,actor_hash,opaque_entity_id,action,opaque_record_ids,outcome\n",
+        ),
+        ("bad.jsonl", "{\"timestamp\":\n"),
+    ] {
+        let path = tmp.0.join(name);
+        fs::write(&path, other).unwrap();
+        assert_not_log(&tmp, &path);
+    }
+}
+
+#[test]
 fn an_audit_log_that_is_another_file_is_refused_and_left_as_it_was() {
     let tmp = TempDir::new();
     let ledger = write_open_ledger(&tmp, "ex_000000000000000a", "to_do");
-    let before = fs::read(&ledger).unwrap();
-    let (path, output) = (ledger.to_str().unwrap(), tmp.0.join("out"));
+    assert_not_log(&tmp, &ledger);
+}
+
+fn assert_not_log(tmp: &TempDir, file: &Path) {
+    let before = fs::read(file).unwrap();
+    let (path, output) = (file.to_str().unwrap(), tmp.0.join("out"));
     let run = run_gate(
         output.clone(),
         &[
-            "--exception-ledger",
-            path,
+            "--entity-id",
+            "ent_00000000000000c1",
             "--audit-log",
             path,
             "--audit-key-env",
@@ -471,6 +496,6 @@ fn an_audit_log_that_is_another_file_is_refused_and_left_as_it_was() {
     assert_eq!(run.status.code(), Some(1), "{run:?}");
     let error = String::from_utf8(run.stderr).unwrap();
     assert!(error.contains("not an audit log"), "{error}");
-    assert_eq!(fs::read(&ledger).unwrap(), before);
+    assert_eq!(fs::read(file).unwrap(), before);
     assert!(!output.exists());
 }
