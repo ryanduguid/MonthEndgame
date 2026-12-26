@@ -39,8 +39,9 @@ Dated 25 December 2026. Install together with `monthly-close-control-plane` 2.1.
 - A finding on a ledger task whose ID is not an opaque identifier gives the task's position in
   the ledger, and a state the ledger does not define is not quoted. Before, both were copied
   to the pack.
-- `--audit-log` refuses an existing file that is not an audit log, such as the ledger. Before,
-  it added a line to the file.
+- Before appending to a non-empty file, `--audit-log` checks the CSV header for a
+  `.csv` file or the first JSONL record for other files. It refuses unreadable logs
+  and transaction exports, even if their first field is `timestamp`.
 
 # v1.4.2
 

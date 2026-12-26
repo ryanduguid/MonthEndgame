@@ -39,18 +39,19 @@ Dated 25 December 2026. Install together with `review-ready-gate` 1.5.0: a
   transactions and bank summary give a `MISSING_EVIDENCE` finding. A trial balance in the
   `OpeningBalance` and `ClosingBalance` layout is refused, as one in the Xero export
   layout already was.
-- `bank-prep` gives `REVIEW`, without sign-off, when the opening statement and ledger
-  balances differ. Before, it gave `PASS` if everything else agreed, and only listed the
-  difference.
+- `bank-prep` now gives `REVIEW` instead of `PASS` when the opening statement and ledger
+  balances differ and everything else agrees. A payment still unpresented at the start
+  of the period can cause this difference. Sign-off stays unavailable during review.
 - `health-check --audit-log` prints its report when it finds missing evidence, an account
   with no class or a posting outside the period. Before, it exited 1 with no report. A
   ledger task may name such a finding, which needs the `review-ready-gate` released with
   this version.
-- `exceptions --audit-log` checks the audit key, `--timestamp`, `--actor-id` and the log file
-  before it changes the ledger, and refuses to change a task whose edited IDs an audit line
-  cannot hold. Before, each of these exited 1 with the ledger changed and no audit line.
-- `--audit-log` refuses an existing file that is not an audit log, such as the ledger or an
-  input. Before, it added a line to the file.
+- `exceptions --audit-log` checks the audit key, timestamp, actor and log file before
+  changing the ledger. It refuses changes if a task ID cannot be logged. Previously
+  the command could exit 1 after changing the ledger without writing an audit entry.
+- Before appending to a non-empty file, `--audit-log` checks the CSV header for a
+  `.csv` file or the first JSONL record for other files. It refuses unreadable logs
+  and transaction exports, even if their first field is `timestamp`.
 - `signoff` refuses to approve a JSON pack that starts with a byte-order mark, such as one
   saved again from Windows PowerShell, under any file name. Before, without a `.json` name
   its blocking holds were not read.
