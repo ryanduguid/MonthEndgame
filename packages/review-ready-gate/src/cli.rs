@@ -390,7 +390,7 @@ fn audit_log_safe<'a>(
     for entry in fs::read_dir(pack).map_err(listing_error)? {
         check("--pack inputs", &entry.map_err(listing_error)?.path())?;
     }
-    Ok(())
+    exceptions::check_log(log)
 }
 
 /// The key and entity of the gate's audit line, settled before publication so
@@ -521,7 +521,6 @@ fn gate(args: &Arguments) -> i32 {
         }
     };
     let audit = audit_log_path.map(|log_path| {
-        exceptions::check_log(&log_path)?;
         audit_identity(
             args,
             audit_key_path.as_deref(),

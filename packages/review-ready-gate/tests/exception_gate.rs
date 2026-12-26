@@ -111,6 +111,7 @@ fn the_audit_line_names_the_ledger_entity_or_the_one_supplied() {
     assert_eq!(run.status.code(), Some(1), "{run:?}");
     let error = String::from_utf8(run.stderr).unwrap();
     assert!(error.contains("output error"), "{error}");
+    assert!(!tmp.0.join("out_unwritable").exists());
 }
 
 #[test]
