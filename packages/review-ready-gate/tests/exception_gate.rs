@@ -115,6 +115,51 @@ fn the_audit_line_names_the_ledger_entity_or_the_one_supplied() {
 }
 
 #[test]
+fn the_log_must_open_before_publication_and_can_live_in_the_new_output() {
+    let tmp = TempDir::new();
+    let output = tmp.0.join("pack");
+    let gate = |log: &Path| {
+        run_gate(
+            output.clone(),
+            &[
+                "--entity-id",
+                "ent_00000000000000c1",
+                "--audit-key-env",
+                "RRG_TEST_AUDIT_KEY",
+                "--audit-log",
+                log.to_str().unwrap(),
+            ],
+        )
+    };
+    let missing = tmp.0.join("absent/audit.jsonl");
+    let failed = gate(&missing);
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    let error = String::from_utf8(failed.stderr).unwrap();
+    assert!(
+        error.contains("output error: audit log I/O error"),
+        "{error}"
+    );
+    assert!(!output.exists() && !missing.exists());
+
+    let audit = output.join("audit.jsonl");
+    let ok = gate(&audit);
+    assert_eq!(ok.status.code(), Some(0), "{ok:?}");
+    let event = fs::read_to_string(&audit).unwrap();
+    assert_eq!(event.lines().count(), 1);
+    assert!(event.contains("ent_00000000000000c1"));
+    let before = pack_text(&output);
+    assert_eq!(gate(&missing).status.code(), Some(1));
+    assert_eq!(pack_text(&output), before);
+
+    let blocked = output.join(review_ready_gate::report::PACK_NAMES[0]);
+    fs::remove_file(&blocked).unwrap();
+    fs::create_dir(blocked).unwrap();
+    let failed = gate(&audit);
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    assert_eq!(fs::read_to_string(audit).unwrap(), event);
+}
+
+#[test]
 fn audit_log_aliases_never_modify_the_ledger_or_publish_a_pack() {
     let tmp = TempDir::new();
     let ledger = tmp.0.join("ledger.json");

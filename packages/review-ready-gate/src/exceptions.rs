@@ -505,49 +505,44 @@ const AUDIT_FIELDS: [&str; 6] = [
     "outcome",
 ];
 
-fn csv_log(path: &Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
-}
-
-/// Check the first record before any ledger or report changes.
-pub(crate) fn check_log(path: &Path) -> Result<()> {
-    let metadata = match path.metadata() {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        other => other.map_err(io_err)?,
-    };
-    if !metadata.is_file() {
+fn open_log(path: &Path, csv: bool) -> Result<File> {
+    if path.try_exists().map_err(io_err)? && !path.is_file() {
         return Err("the --audit-log path is not a regular file".into());
     }
-    if metadata.len() == 0 {
-        return Ok(());
-    }
+    let file = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(path)
+        .map_err(io_err)?;
     let mut first = String::new();
-    BufReader::new(File::open(path).map_err(io_err)?)
+    let size = BufReader::new(&file)
         .read_line(&mut first)
         .map_err(io_err)?;
+    if size == 0 {
+        return Ok(file);
+    }
     let line = first.strip_prefix('\u{feff}').unwrap_or(&first);
-    let valid = if csv_log(path) {
+    let valid = if csv {
         line.trim_end_matches(['\r', '\n'])
             .split(',')
             .eq(AUDIT_FIELDS)
     } else {
         pyjson::loads(line).is_ok_and(|event| {
             event.has_exact_keys(&AUDIT_FIELDS)
-                && AUDIT_FIELDS.iter().all(|key| match *key {
-                    "opaque_record_ids" => event
-                        .at(key)
-                        .as_array()
-                        .is_some_and(|ids| ids.iter().all(|id| id.as_pystr().is_some())),
-                    _ => event.at(key).as_pystr().is_some(),
-                })
+                && event
+                    .at("opaque_record_ids")
+                    .as_array()
+                    .is_some_and(|ids| ids.iter().all(|id| id.as_pystr().is_some()))
+                && AUDIT_FIELDS
+                    .iter()
+                    .all(|key| *key == "opaque_record_ids" || event.at(key).as_pystr().is_some())
         })
     };
     if !line.ends_with('\n') || !valid {
         return Err("the --audit-log file is not an audit log; nothing was added to it".into());
     }
-    Ok(())
+    Ok(file)
 }
 
 pub fn append_audit_log(
@@ -557,38 +552,50 @@ pub fn append_audit_log(
     actor_id: &str,
     status: &str,
 ) -> Result<()> {
+    let append = prepare_audit_log(path, hmac_key, entity_id, actor_id, status)?;
+    append()
+}
+
+/// Open and check the destination now. Write the event only after publication.
+pub(crate) fn prepare_audit_log(
+    path: &Path,
+    hmac_key: &[u8],
+    entity_id: &str,
+    actor_id: &str,
+    status: &str,
+) -> Result<impl FnOnce() -> Result<()>> {
     let outcome = status.to_ascii_lowercase();
     if !is_entity_id(entity_id) || !is_audit_label(&outcome) {
         return Err("audit log entity_id must be opaque hex and outcome a lowercase label".into());
     }
-    let ts = utc_now();
     let actor_hash = format!(
         "prn_{}",
         &hmac_sha256(hmac_key, format!("arp:audit-actor:{actor_id}").as_bytes())[..16]
     );
-    check_log(path)?;
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .map_err(io_err)?;
-    let line = if csv_log(path) {
-        if file.metadata().map_err(io_err)?.len() == 0 {
-            writeln!(file, "{}", AUDIT_FIELDS.join(",")).map_err(io_err)?;
-        }
-        format!("{ts},{actor_hash},{entity_id},review_ready_gate,,{outcome}")
-    } else {
-        let event = Json::object([
-            ("timestamp", Json::str(&ts)),
-            ("actor_hash", Json::str(&actor_hash)),
-            ("opaque_entity_id", Json::str(entity_id)),
-            ("action", Json::str("review_ready_gate")),
-            ("opaque_record_ids", Json::Array(Vec::new())),
-            ("outcome", Json::str(&outcome)),
-        ]);
-        pyjson::dumps(&event, false)
-    };
-    writeln!(file, "{line}").map_err(io_err)
+    let csv = path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("csv"));
+    let mut file = open_log(path, csv)?;
+    Ok(move || {
+        let ts = utc_now();
+        let line = if csv {
+            if file.metadata().map_err(io_err)?.len() == 0 {
+                writeln!(file, "{}", AUDIT_FIELDS.join(",")).map_err(io_err)?;
+            }
+            format!("{ts},{actor_hash},{entity_id},review_ready_gate,,{outcome}")
+        } else {
+            let event = Json::object([
+                ("timestamp", Json::str(&ts)),
+                ("actor_hash", Json::str(&actor_hash)),
+                ("opaque_entity_id", Json::str(entity_id)),
+                ("action", Json::str("review_ready_gate")),
+                ("opaque_record_ids", Json::Array(Vec::new())),
+                ("outcome", Json::str(&outcome)),
+            ]);
+            pyjson::dumps(&event, false)
+        };
+        writeln!(file, "{line}").map_err(io_err)
+    })
 }
 
 #[cfg(test)]

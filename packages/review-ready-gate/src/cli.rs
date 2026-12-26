@@ -390,7 +390,7 @@ fn audit_log_safe<'a>(
     for entry in fs::read_dir(pack).map_err(listing_error)? {
         check("--pack inputs", &entry.map_err(listing_error)?.path())?;
     }
-    exceptions::check_log(log)
+    Ok(())
 }
 
 /// The key and entity of the gate's audit line, settled before publication so
@@ -543,10 +543,28 @@ fn gate(args: &Arguments) -> i32 {
     if record {
         pack.producer = Some(report::producer());
     }
-    let outputs = {
-        let _managed = publication::ManagedPublication::new();
-        report::write_review_pack(&pack, &output)
-    };
+    let outputs = (|| -> crate::Result<_> {
+        let append = audit
+            .as_ref()
+            .map(|(log, key, entity)| {
+                if resolve_input_child(log)?
+                    .parent()
+                    .is_some_and(|p| pypath::same_path(p, &output))
+                {
+                    fs::create_dir_all(&output).map_err(|e| e.to_string())?;
+                }
+                exceptions::prepare_audit_log(log, key, entity, "gate_runner", &pack.status)
+            })
+            .transpose()?;
+        let paths = {
+            let _managed = publication::ManagedPublication::new();
+            report::write_review_pack(&pack, &output)?
+        };
+        if let Some(append) = append {
+            append()?;
+        }
+        Ok(paths)
+    })();
     let outputs = match outputs {
         Ok(paths) => paths,
         Err(e) => {
@@ -554,13 +572,6 @@ fn gate(args: &Arguments) -> i32 {
             return 1;
         }
     };
-    if let Some((log_path, key, entity)) = &audit
-        && let Err(e) =
-            exceptions::append_audit_log(log_path, key, entity, "gate_runner", &pack.status)
-    {
-        crate::errln!("review-ready: output error: {e}");
-        return 1;
-    }
     crate::outln!(
         "review-ready: {}; {} finding(s)",
         pack.status,

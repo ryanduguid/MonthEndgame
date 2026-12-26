@@ -20,8 +20,9 @@ Dated 25 December 2026. Install together with `monthly-close-control-plane` 2.1.
 - `gate --audit-log` records the exception ledger's `entity_id`, or the new `--entity-id`
   when there is no ledger. Before, every line named the same placeholder entity. Without
   either, the gate refuses to run.
-- The audit key must be at least 16 bytes. The key and the entity are checked before the
-  pack is written.
+- The audit key must be at least 16 bytes. The gate checks the key and entity and
+  opens the audit log before publishing the pack. It writes the audit entry only
+  after publication succeeds.
 - `gate` accepts `--audit-key-env`, which the v1.2.0 notes listed but the command refused.
 
 # Unreleased
