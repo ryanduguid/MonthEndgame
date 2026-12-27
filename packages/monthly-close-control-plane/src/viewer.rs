@@ -809,15 +809,18 @@ fn verify_headings(
             ));
         }
     }
-    let expected: Vec<_> = HEADINGS
-        .into_iter()
-        .filter(|&s| {
-            (register || s != "## Client queries")
-                && (evidence || s != "## Calculation evidence")
-                && (equity || s != "## Equity reconciliation")
-                && (sample || s != report::REVIEW_SAMPLE_HEADING)
-        })
-        .collect();
+    let headings = |register: bool| {
+        HEADINGS
+            .into_iter()
+            .filter(|&s| {
+                (register || s != "## Client queries")
+                    && (evidence || s != "## Calculation evidence")
+                    && (equity || s != "## Equity reconciliation")
+                    && (sample || s != report::REVIEW_SAMPLE_HEADING)
+            })
+            .collect::<Vec<_>>()
+    };
+    let expected = headings(register);
     let found: Vec<_> = lines
         .iter()
         .enumerate()
@@ -830,15 +833,7 @@ fn verify_headings(
     if found == expected {
         return Ok(());
     }
-    let with_register: Vec<_> = HEADINGS
-        .into_iter()
-        .filter(|&s| {
-            (evidence || s != "## Calculation evidence")
-                && (equity || s != "## Equity reconciliation")
-                && (sample || s != report::REVIEW_SAMPLE_HEADING)
-        })
-        .collect();
-    if !register && found == with_register {
+    if !register && found == headings(true) {
         return Err(format!(
             "{S}: holds a client-query section while the pack carries no client-query register; the register is half removed, not absent"
         ));

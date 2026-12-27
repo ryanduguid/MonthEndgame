@@ -126,10 +126,6 @@ fn whole(value: i64) -> Decimal {
     Decimal::parse(&value.to_string()).unwrap()
 }
 
-fn halves(value: &Decimal) -> String {
-    value.format_places(1).expect("bounded day count")
-}
-
 /// One customer's paid history at the as-at date, with the median days late,
 /// the spread and the threshold when anything has been paid.
 struct History<'a> {
@@ -180,10 +176,9 @@ fn history_json(history: &History) -> Json {
     ]);
     let names = ["median_days_late", "spread_days", "threshold_days"];
     for (index, name) in names.into_iter().enumerate() {
-        let value = history
-            .days
-            .as_ref()
-            .map_or(Json::Null, |days| Json::str(&halves(&days[index])));
+        let value = history.days.as_ref().map_or(Json::Null, |days| {
+            Json::str(&days[index].format_places(1).expect("bounded day count"))
+        });
         entry.set(name, value);
     }
     entry

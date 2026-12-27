@@ -902,10 +902,7 @@ fn evaluate_bank_reconciliation(
 }
 
 fn fmt_period(period: (Date, Date)) -> String {
-    format!(
-        "{:04}-{:02}-{:02}..{:04}-{:02}-{:02}",
-        period.0.year, period.0.month, period.0.day, period.1.year, period.1.month, period.1.day
-    )
+    format!("{}..{}", period.0.iso(), period.1.iso())
 }
 
 fn emit_bank_state_finding(

@@ -756,7 +756,8 @@ fn check_tb_account_class(
             code,
             "Suspense or clearing account carries a non-zero closing balance at period end.".into(),
         ));
-    } else if normal_debit && closing < 0 {
+    } else if (normal_debit && closing < 0) || (normal_credit && closing > 0) {
+        let normal = if closing < 0 { "debit" } else { "credit" };
         findings.push(tb_finding(
             key,
             "INVERSE_NORMAL_BALANCE",
@@ -764,19 +765,7 @@ fn check_tb_account_class(
             row_num,
             code,
             format!(
-                "Closing balance has opposite sign to normal debit class '{}'.",
-                class.as_str()
-            ),
-        ));
-    } else if normal_credit && closing > 0 {
-        findings.push(tb_finding(
-            key,
-            "INVERSE_NORMAL_BALANCE",
-            Risk::Medium,
-            row_num,
-            code,
-            format!(
-                "Closing balance has opposite sign to normal credit class '{}'.",
+                "Closing balance has opposite sign to normal {normal} class '{}'.",
                 class.as_str()
             ),
         ));
