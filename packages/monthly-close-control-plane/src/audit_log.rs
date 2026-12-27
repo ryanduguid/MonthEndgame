@@ -328,7 +328,7 @@ fn check_log(path: &Path) -> Result<()> {
     file.seek(SeekFrom::End(-1)).map_err(io_err)?;
     let mut last = [0];
     file.read_exact(&mut last).map_err(io_err)?;
-    if !valid || last != [b'\n'] {
+    if !valid || last[0] != b'\n' {
         return Err("the --audit-log file is not an audit log; nothing was added to it".into());
     }
     Ok(())
