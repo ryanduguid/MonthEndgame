@@ -353,6 +353,46 @@ fn source_safe(
     }
     Ok(())
 }
+fn audit_log_safe<'a>(
+    log: &Path,
+    pack: &Path,
+    inputs: impl Iterator<Item = (&'static str, &'a Path)>,
+) -> crate::Result<()> {
+    let identity = |path: &Path| match pypath::file_id(path) {
+        Ok(id) => Ok(Some(id)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("cannot check --audit-log for input overlap: {e}")),
+    };
+    let log_id = identity(log)?;
+    let resolved = resolve_input_child(log)?;
+    let check = |flag: &str, input: &Path| {
+        // Compare names for absent optional inputs and file IDs for hard links.
+        if pypath::same_path(&resolved, &resolve_input_child(input)?)
+            || (log_id.is_some() && log_id == identity(input)?)
+        {
+            return Err(format!("--audit-log must be separate from {flag}"));
+        }
+        Ok(())
+    };
+    for (flag, input) in inputs {
+        check(flag, input)?;
+    }
+    // A self-review may name any top-level file as supporting evidence.
+    // Even creating a missing file can change the next review's verdict.
+    let root = resolve_input_child(pack)?;
+    if resolved
+        .parent()
+        .is_some_and(|p| pypath::same_path(p, &root))
+    {
+        return Err("--audit-log must be separate from --pack inputs".into());
+    }
+    let listing_error = |e| format!("cannot check --audit-log against --pack inputs: {e}");
+    for entry in fs::read_dir(pack).map_err(listing_error)? {
+        check("--pack inputs", &entry.map_err(listing_error)?.path())?;
+    }
+    Ok(())
+}
+
 /// The key and entity of the gate's audit line, settled before publication so
 /// that a run which cannot be audited publishes nothing.
 fn audit_identity(
@@ -423,13 +463,23 @@ fn gate(args: &Arguments) -> i32 {
         .values
         .contains_key("--audit-key-file")
         .then(|| args.path("--audit-key-file"));
-    for (flag, path) in std::iter::once(("--pack", &pack_dir))
-        .chain(note.iter().map(|p| ("--review-note", p)))
+    let inputs = note
+        .iter()
+        .map(|p| ("--review-note", p))
         .chain(args.documents.iter().map(|p| ("--document", p)))
         .chain(exc_ledger.iter().map(|p| ("--exception-ledger", p)))
         .chain(keyring_path.iter().map(|p| ("--keyring", p)))
-        .chain(audit_log_path.iter().map(|p| ("--audit-log", p)))
         .chain(audit_key_path.iter().map(|p| ("--audit-key-file", p)))
+        .map(|(flag, path)| (flag, path.as_path()));
+    if let Some(log) = &audit_log_path
+        && let Err(e) = audit_log_safe(log, &pack_dir, inputs.clone())
+    {
+        crate::errln!("review-ready: output error: {e}");
+        return 1;
+    }
+    for (flag, path) in std::iter::once(("--pack", pack_dir.as_path()))
+        .chain(inputs)
+        .chain(audit_log_path.iter().map(|p| ("--audit-log", p.as_path())))
     {
         if let Err(e) = source_safe(flag, path, &output, &destinations) {
             crate::errln!("{e}");
@@ -444,13 +494,25 @@ fn gate(args: &Arguments) -> i32 {
         || Decimal::parse("0.01").unwrap(),
         |text| parse_tolerance(text).unwrap(),
     );
-    let mut pack = match engine::review_requiring(
+    let ledger = exc_ledger
+        .as_deref()
+        .map(|path| exceptions::review_ledger(path, keyring_path.as_deref()));
+    let ledger = match ledger.transpose() {
+        Ok(ledger) => ledger,
+        Err(e) => {
+            crate::errln!("review-ready: input error: {e}");
+            return 1;
+        }
+    };
+    let ledger_entity = ledger.as_ref().map(|ledger| ledger.entity.clone());
+    let mut pack = match engine::review_with_ledger(
         args.text("--profile"),
         &pack_dir,
         note.as_deref(),
         tolerance,
         &args.documents,
         &args.required_controls,
+        ledger,
     ) {
         Ok(pack) => pack,
         Err(e) => {
@@ -458,22 +520,6 @@ fn gate(args: &Arguments) -> i32 {
             return 1;
         }
     };
-    let mut ledger_entity = None;
-    if let Some(ledger_path) = &exc_ledger {
-        match exceptions::exception_ledger_findings(ledger_path, keyring_path.as_deref()) {
-            Ok((entity, extra)) => {
-                ledger_entity = Some(entity);
-                if !extra.is_empty() {
-                    pack.findings.extend(extra);
-                    pack.status = engine::overall(&pack.findings).into();
-                }
-            }
-            Err(e) => {
-                crate::errln!("review-ready: input error: {e}");
-                return 1;
-            }
-        }
-    }
     let audit = audit_log_path.map(|log_path| {
         audit_identity(
             args,
@@ -497,10 +543,28 @@ fn gate(args: &Arguments) -> i32 {
     if record {
         pack.producer = Some(report::producer());
     }
-    let outputs = {
-        let _managed = publication::ManagedPublication::new();
-        report::write_review_pack(&pack, &output)
-    };
+    let outputs = (|| -> crate::Result<_> {
+        let append = audit
+            .as_ref()
+            .map(|(log, key, entity)| {
+                if resolve_input_child(log)?
+                    .parent()
+                    .is_some_and(|p| pypath::same_path(p, &output))
+                {
+                    fs::create_dir_all(&output).map_err(|e| e.to_string())?;
+                }
+                exceptions::prepare_audit_log(log, key, entity, "gate_runner", &pack.status)
+            })
+            .transpose()?;
+        let paths = {
+            let _managed = publication::ManagedPublication::new();
+            report::write_review_pack(&pack, &output)?
+        };
+        if let Some(append) = append {
+            append()?;
+        }
+        Ok(paths)
+    })();
     let outputs = match outputs {
         Ok(paths) => paths,
         Err(e) => {
@@ -508,13 +572,6 @@ fn gate(args: &Arguments) -> i32 {
             return 1;
         }
     };
-    if let Some((log_path, key, entity)) = &audit
-        && let Err(e) =
-            exceptions::append_audit_log(log_path, key, entity, "gate_runner", &pack.status)
-    {
-        crate::errln!("review-ready: output error: {e}");
-        return 1;
-    }
     crate::outln!(
         "review-ready: {}; {} finding(s)",
         pack.status,
@@ -1063,6 +1120,24 @@ mod tests {
         assert_eq!(code, 0, "{stderr}");
         assert!(stderr.is_empty(), "{stderr}");
         assert!(stdout.contains("review-ready: READY;"), "{stdout}");
+    }
+
+    #[test]
+    fn audit_refuses_an_invalid_log_and_an_unlistable_pack() {
+        let temp = TempDir::new();
+        let log = temp.join("audit.jsonl");
+        let missing = temp.join("missing");
+        let error = audit_log_safe(Path::new("bad\0log"), &temp.0, std::iter::empty()).unwrap_err();
+        assert!(
+            error.starts_with("cannot check --audit-log for input overlap:"),
+            "{error}"
+        );
+        let error = audit_log_safe(&log, &missing, std::iter::empty()).unwrap_err();
+        assert!(
+            error.starts_with("cannot check --audit-log against --pack inputs:"),
+            "{error}"
+        );
+        assert!(!log.exists());
     }
 
     #[test]

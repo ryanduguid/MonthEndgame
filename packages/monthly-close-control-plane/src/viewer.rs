@@ -809,15 +809,18 @@ fn verify_headings(
             ));
         }
     }
-    let expected: Vec<_> = HEADINGS
-        .into_iter()
-        .filter(|&s| {
-            (register || s != "## Client queries")
-                && (evidence || s != "## Calculation evidence")
-                && (equity || s != "## Equity reconciliation")
-                && (sample || s != report::REVIEW_SAMPLE_HEADING)
-        })
-        .collect();
+    let headings = |register: bool| {
+        HEADINGS
+            .into_iter()
+            .filter(|&s| {
+                (register || s != "## Client queries")
+                    && (evidence || s != "## Calculation evidence")
+                    && (equity || s != "## Equity reconciliation")
+                    && (sample || s != report::REVIEW_SAMPLE_HEADING)
+            })
+            .collect::<Vec<_>>()
+    };
+    let expected = headings(register);
     let found: Vec<_> = lines
         .iter()
         .enumerate()
@@ -830,15 +833,7 @@ fn verify_headings(
     if found == expected {
         return Ok(());
     }
-    let with_register: Vec<_> = HEADINGS
-        .into_iter()
-        .filter(|&s| {
-            (evidence || s != "## Calculation evidence")
-                && (equity || s != "## Equity reconciliation")
-                && (sample || s != report::REVIEW_SAMPLE_HEADING)
-        })
-        .collect();
-    if !register && found == with_register {
+    if !register && found == headings(true) {
         return Err(format!(
             "{S}: holds a client-query section while the pack carries no client-query register; the register is half removed, not absent"
         ));
@@ -1471,6 +1466,38 @@ fn verify_evidence(block: &Json, lines: &[&str], sources: &Json) -> Result<()> {
     }
     Ok(())
 }
+/// The lines above the Scope section and those under Source evidence, which hold
+/// nothing but what the writer emits. Digests may come in any order.
+fn verify_fixed_lines(lines: &[&str], status: &str, sources: &Json) -> Result<()> {
+    let status = format!("**Overall status: {status}**");
+    let head = [
+        HEADINGS[0],
+        "",
+        status.as_str(),
+        "",
+        BOUNDARY,
+        "",
+        HEADINGS[1],
+    ];
+    if !lines.starts_with(&head) {
+        return Err(format!(
+            "{S}: the lines above the Scope section are not the ones the writer emits"
+        ));
+    }
+    let mut actual = section(lines, HEADINGS[2])?.to_vec();
+    let mut expected = vec![String::new(), String::new()];
+    for (label, digest) in sources.as_object().unwrap() {
+        expected.push(format!("- `{}`: `{}`", label.os_text(), text(digest)));
+    }
+    actual.sort_unstable();
+    expected.sort_unstable();
+    if actual != expected {
+        return Err(format!(
+            "{S}: the 'Source evidence' section holds more than the source digests in {J}"
+        ));
+    }
+    Ok(())
+}
 #[expect(
     clippy::too_many_lines,
     reason = "checks each summary section against the pack"
@@ -1593,6 +1620,7 @@ fn verify_agreement(
             ));
         }
     }
+    verify_fixed_lines(&lines, &status, sources)?;
     rebuilt_section(
         &lines,
         "## Scope",
