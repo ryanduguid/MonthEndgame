@@ -788,6 +788,11 @@ mod tests {
             assert!(append_audit_log(path, key, ent, "rev_b", "READY").is_err());
             assert_eq!(fs::read_to_string(path).unwrap(), partial);
         }
+    }
+
+    #[test]
+    fn rejects_invalid_fields_short_keys_and_non_boolean_flags() {
+        let dir = TempDir::new();
         assert!(req_str(&Json::object([]), "k").is_err());
         assert!(opt_str(&Json::object([("k", Json::int(1))]), "k").is_err());
         assert!(req_u64(&Json::object([]), "k").is_err());
