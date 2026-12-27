@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeSet, HashSet},
     fs::{self, File, OpenOptions},
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -509,7 +509,7 @@ fn open_log(path: &Path, csv: bool) -> Result<File> {
     if path.try_exists().map_err(io_err)? && !path.is_file() {
         return Err("the --audit-log path is not a regular file".into());
     }
-    let file = OpenOptions::new()
+    let mut file = OpenOptions::new()
         .read(true)
         .append(true)
         .create(true)
@@ -539,7 +539,10 @@ fn open_log(path: &Path, csv: bool) -> Result<File> {
                     .all(|key| *key == "opaque_record_ids" || event.at(key).as_pystr().is_some())
         })
     };
-    if !line.ends_with('\n') || !valid {
+    file.seek(SeekFrom::End(-1)).map_err(io_err)?;
+    let mut last = [0];
+    file.read_exact(&mut last).map_err(io_err)?;
+    if !valid || last != [b'\n'] {
         return Err("the --audit-log file is not an audit log; nothing was added to it".into());
     }
     Ok(file)
@@ -778,6 +781,13 @@ mod tests {
         assert_eq!(fs::read_to_string(&csv).unwrap().lines().count(), 3);
         assert!(append_audit_log(&log, key, "alice", "rev_b", "READY").is_err());
         assert!(append_audit_log(&dir.0, key, ent, "rev_b", "READY").is_err());
+        for path in [&log, &csv] {
+            let text = fs::read_to_string(path).unwrap();
+            let partial = text.strip_suffix('\n').unwrap();
+            fs::write(path, partial).unwrap();
+            assert!(append_audit_log(path, key, ent, "rev_b", "READY").is_err());
+            assert_eq!(fs::read_to_string(path).unwrap(), partial);
+        }
         assert!(req_str(&Json::object([]), "k").is_err());
         assert!(opt_str(&Json::object([("k", Json::int(1))]), "k").is_err());
         assert!(req_u64(&Json::object([]), "k").is_err());

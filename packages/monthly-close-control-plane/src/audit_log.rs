@@ -14,7 +14,7 @@ use crate::{
 use sha2::{Digest, Sha256};
 use std::{
     fs::{File, OpenOptions},
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -291,7 +291,7 @@ fn csv_log(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
 }
 
-/// Check the first record before any ledger or report changes.
+/// Check the format and final record boundary before any ledger or report changes.
 fn check_log(path: &Path) -> Result<()> {
     let metadata = match path.metadata() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -304,7 +304,8 @@ fn check_log(path: &Path) -> Result<()> {
         return Ok(());
     }
     let mut first = String::new();
-    BufReader::new(File::open(path).map_err(io_err)?)
+    let mut file = File::open(path).map_err(io_err)?;
+    BufReader::new(&file)
         .read_line(&mut first)
         .map_err(io_err)?;
     let line = first.strip_prefix('\u{feff}').unwrap_or(&first);
@@ -324,7 +325,10 @@ fn check_log(path: &Path) -> Result<()> {
                 })
         })
     };
-    if !line.ends_with('\n') || !valid {
+    file.seek(SeekFrom::End(-1)).map_err(io_err)?;
+    let mut last = [0];
+    file.read_exact(&mut last).map_err(io_err)?;
+    if !valid || last != [b'\n'] {
         return Err("the --audit-log file is not an audit log; nothing was added to it".into());
     }
     Ok(())
@@ -435,6 +439,13 @@ mod tests {
         append_event(&csv, &event).unwrap();
         assert_eq!(std::fs::read_to_string(&csv).unwrap().lines().count(), 3);
         assert!(append_event(&dir.0, &event).is_err());
+        for path in [&jsonl, &csv] {
+            let text = std::fs::read_to_string(path).unwrap();
+            let partial = text.strip_suffix('\n').unwrap();
+            std::fs::write(path, partial).unwrap();
+            assert!(append_event(path, &event).is_err());
+            assert_eq!(std::fs::read_to_string(path).unwrap(), partial);
+        }
     }
 
     #[test]

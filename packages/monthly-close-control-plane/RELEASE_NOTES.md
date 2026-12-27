@@ -52,6 +52,7 @@ Dated 25 December 2026. Install together with `review-ready-gate` 1.5.0: a
 - Before appending to a non-empty file, `--audit-log` checks the CSV header for a
   `.csv` file or the first JSONL record for other files. It refuses unreadable logs
   and transaction exports, even if their first field is `timestamp`.
+  It also refuses to append if the last record has no closing newline.
 - `signoff` refuses to approve a JSON pack that starts with a byte-order mark, such as one
   saved again from Windows PowerShell, under any file name. Before, without a `.json` name
   its blocking holds were not read.

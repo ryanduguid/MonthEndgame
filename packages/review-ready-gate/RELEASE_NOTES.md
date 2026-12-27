@@ -43,6 +43,7 @@ Dated 25 December 2026. Install together with `monthly-close-control-plane` 2.1.
 - Before appending to a non-empty file, `--audit-log` checks the CSV header for a
   `.csv` file or the first JSONL record for other files. It refuses unreadable logs
   and transaction exports, even if their first field is `timestamp`.
+  It also refuses to append if the last record has no closing newline.
 
 # v1.4.2
 
