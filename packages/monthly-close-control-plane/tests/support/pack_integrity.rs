@@ -83,21 +83,7 @@ fn change_summary(files: &mut BTreeMap<String, Vec<u8>>, before: &str, after: &s
     assert_ne!(before, after);
     files.insert(SUMMARY.into(), text.replacen(before, after, 1).into_bytes());
 }
-fn inventory(path: &Path) -> BTreeMap<String, (Vec<u8>, SystemTime)> {
-    fs::read_dir(path)
-        .unwrap()
-        .map(|entry| {
-            let entry = entry.unwrap();
-            (
-                entry.file_name().into_string().unwrap(),
-                (
-                    fs::read(entry.path()).unwrap(),
-                    entry.metadata().unwrap().modified().unwrap(),
-                ),
-            )
-        })
-        .collect()
-}
+include!("inventory.rs");
 fn bounded_output(command: &mut Command) -> Output {
     let capture = TempDir::new();
     let stdout = capture.join("stdout");
