@@ -389,7 +389,7 @@ mod tests {
     use crate::test_support::TempDir;
 
     #[test]
-    fn hmac_utc_and_audit_log_write_and_reject_pii() {
+    fn hmac_and_utc_timestamps_match_their_formats() {
         // RFC 4231 Test Case 2 (key = "Jefe", data = "what do ya want for nothing?")
         assert_eq!(
             hmac_sha256(b"Jefe", b"what do ya want for nothing?"),
@@ -400,7 +400,10 @@ mod tests {
         assert!(validate_timestamp(&utc_now()).is_ok());
         assert!(validate_timestamp("2026-13-01T00:00:00Z").is_err());
         assert!(validate_timestamp("2026-12-07T+1:+2:+3Z").is_err());
+    }
 
+    #[test]
+    fn audit_writes_preserve_existing_records() {
         let dir = TempDir::new();
         let k1 = ephemeral_hash_key().unwrap();
         let k2 = b"second-distinct-key-material-32b";
