@@ -503,9 +503,7 @@ fn pipeline_root(source: &Path) -> Result<PathBuf, String> {
         .parent()
         .and_then(Path::parent)
         .map(Path::to_path_buf)
-        .ok_or_else(|| {
-            "Run setup from apps/grant-acquittal-workpapers in a MonthEndgame checkout".to_owned()
-        })
+        .ok_or_else(|| "Run setup from apps/grant-acquittal-workpapers in a MonthEndgame checkout".to_owned())
 }
 
 fn has_driver(pipeline: &Path) -> bool {
