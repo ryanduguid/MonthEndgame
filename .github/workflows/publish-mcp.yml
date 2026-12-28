@@ -38,7 +38,7 @@ env:
 jobs:
   preflight:
     name: verify server.json and the release without credentials
-    if: github.repository == 'ryanduguid/accounting-review-pipeline'
+    if: github.repository_id == '1327342413'
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
@@ -137,7 +137,7 @@ jobs:
   bundle:
     name: release the attested bundle under the tag without a slash
     needs: preflight
-    if: github.repository == 'ryanduguid/accounting-review-pipeline' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1327342413' && github.ref == 'refs/heads/main'
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
@@ -188,7 +188,7 @@ jobs:
   publish:
     name: publish the verified server.json
     needs: [preflight, bundle]
-    if: github.repository == 'ryanduguid/accounting-review-pipeline' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1327342413' && github.ref == 'refs/heads/main'
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
@@ -237,7 +237,7 @@ jobs:
   readback:
     name: verify the published MCP Registry entry
     needs: [preflight, publish]
-    if: github.repository == 'ryanduguid/accounting-review-pipeline' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1327342413' && github.ref == 'refs/heads/main'
     timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
