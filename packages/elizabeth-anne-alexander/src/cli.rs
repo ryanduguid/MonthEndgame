@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::LICENCE_NOTICE;
 use crate::gateway;
 use crate::persist;
 use crate::pyjson::Json;
@@ -238,11 +239,6 @@ fn main_usage(prog: &str, t: &Theme) -> String {
         t,
     )
 }
-
-const LICENCE_NOTICE: &str = "\n\
-    Copyright 2026 Ryan Duguid. No warranty.\n\
-    AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/elizabeth-anne-alexander/LICENSE\n";
 
 fn main_help(prog: &str, t: &Theme) -> String {
     let mut positional: Vec<Row> = vec![(2, coloured(&choices(), t.action, t), None)];
