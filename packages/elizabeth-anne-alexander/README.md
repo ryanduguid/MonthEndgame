@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | `elizabeth-anne-alexander` | `cargo build --locked --release` | [GitHub releases](https://github.com/ryanduguid/MonthEndgame/releases) tagged `elizabeth-anne-alexander/v<version>`, for Linux, macOS and Windows (x86_64 and arm64) |
 
-From 1.0.0 the gate is a standalone Rust binary. Its command, subcommands, flags, exit codes and output files match 0.2.6; the `elizabeth_anne_alexander` Python import no longer exists. `pip install elizabeth-anne-alexander==1.0.0` installs the 1.0.0 executable, the final PyPI release. Download 1.0.1 from GitHub. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists the differences from 0.2.6, and [RELEASING.md](RELEASING.md#verify-a-release) says how to verify a download.
+From 1.0.0 the gate is a standalone Rust binary. Its command, subcommands, flags, exit codes and output files match 0.2.6; the `elizabeth_anne_alexander` Python import no longer exists. `pip install elizabeth-anne-alexander==1.0.0` installs the same executable and is the final PyPI release. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists the differences from 0.2.6, and [RELEASING.md](RELEASING.md#verify-a-release) says how to verify a download.
 
 ```
 +----------------------------------------------------------------------+

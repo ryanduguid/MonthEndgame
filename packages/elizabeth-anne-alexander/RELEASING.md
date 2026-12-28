@@ -58,8 +58,8 @@ for that release.
 
     ```bash
     git fetch origin main
-    git tag -s elizabeth-anne-alexander/v1.0.1 -m "elizabeth-anne-alexander/v1.0.1" origin/main
-    git push origin elizabeth-anne-alexander/v1.0.1
+    git tag -s elizabeth-anne-alexander/v1.0.0 -m "elizabeth-anne-alexander/v1.0.0" origin/main
+    git push origin elizabeth-anne-alexander/v1.0.0
     ```
 
 The workflow runs `cargo test --locked` and builds `elizabeth-anne-alexander` with
@@ -153,7 +153,7 @@ carry that name, so a check by the new name refuses them. The recipe pins the ow
 and the tagged commit instead, which the rename does not change:
 
 ```bash
-tag=elizabeth-anne-alexander/v1.0.1
+tag=elizabeth-anne-alexander/v1.0.0
 repo=ryanduguid/MonthEndgame
 version="${tag#elizabeth-anne-alexander/v}"
 asset="elizabeth-anne-alexander-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip
