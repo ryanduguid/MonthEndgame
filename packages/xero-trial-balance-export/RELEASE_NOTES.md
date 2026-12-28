@@ -1,7 +1,9 @@
-# v1.0.4
+# v1.0.5
 
 Replace both `export-tb` and `xero-tb-auth` from the verified GitHub release.
-The last PyPI version remains 1.0.3.
+The last PyPI version remains 1.0.3. Version 1.0.4 was tagged but never
+published. A macOS test now allows the file lock time to clear after a failed
+refresh. The runtime timeout is unchanged.
 
 - The check that Git ignores the output no longer follows an inherited `GIT_DIR`,
   `GIT_WORK_TREE`, `GIT_INDEX_FILE` or similar variable. Before, a run started from

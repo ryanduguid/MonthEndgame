@@ -101,5 +101,5 @@ fn repository_wiring_has_no_python_runtime() {
     }
     let cargo = include_str!("../Cargo.toml");
     assert!(cargo.contains("publish = [\"crates-io\"]"));
-    assert!(cargo.contains("version = \"1.0.4\""));
+    assert!(cargo.contains("version = \"1.0.5\""));
 }

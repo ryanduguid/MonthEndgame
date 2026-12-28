@@ -11,7 +11,7 @@
 
 </div>
 
-Export a validated Xero trial balance to CSV for Power BI and Excel. Version 1.0.4 supplies the native Rust commands `export-tb` and `xero-tb-auth`. Build and install them from this component directory:
+Export a validated Xero trial balance to CSV for Power BI and Excel. Version 1.0.5 supplies the native Rust commands `export-tb` and `xero-tb-auth`. Build and install them from this component directory:
 
 ```bash
 cargo install --locked --path .
@@ -26,7 +26,7 @@ MonthEndgame. The `xero-trial-balance-export` distribution,
 identifiers.
 
 For citation metadata, see [`CITATION.cff`](CITATION.cff), which describes the
-[`xero-trial-balance-export/v1.0.4` release](https://github.com/ryanduguid/MonthEndgame/releases/tag/xero-trial-balance-export%2Fv1.0.4).
+[`xero-trial-balance-export/v1.0.5` release](https://github.com/ryanduguid/MonthEndgame/releases/tag/xero-trial-balance-export%2Fv1.0.5).
 The API path is read-only and cannot write to the ledger; see
 [Scope and disclaimer](#scope-and-disclaimer) and the fabricated
 [`samples/sample-output.csv`](samples/sample-output.csv) output.
@@ -68,7 +68,7 @@ Reproduce the offline movement and YTD gate with the fabricated fixtures in the 
 export-tb --date 2026-06-30
 ```
 
-Options: `--tenant "name-or-id"` (name substring, or an exact `tenantId` when display names collide), `--out relative/path.csv`, `--payments-only` (cash basis), `--version` (prints the command name and version, such as `export-tb 1.0.4`, and exits; `xero-tb-auth --version` works the same way), `--token-file path/to/token.json` (where the token cache lives; the flag beats the `XERO_TOKEN_FILE` environment variable, and the default is the per-user state directory: `~/.local/state/xero-trial-balance-export/token.json` on Unix, `%LOCALAPPDATA%\xero-trial-balance-export\token.json` on Windows. An existing `token.json` beside the executable takes precedence over the state default. Point `XERO_TOKEN_FILE` at an earlier Python cache to reuse it). `--out` must be a `.csv` path beneath the process working directory; absolute paths outside the working directory, `..` traversal and paths through an existing symlink that escapes that directory are rejected. A missing parent directory under `--out` is created rather than refused (`--out exports/tb.csv` makes `exports/` if it is not there), so a fetched report is never thrown away for want of a folder. `--quiet` drops the `Tenant:` line, the balance-check totals line and every written filename, in failure messages as well as successful ones, for a run whose log is not access-controlled; the default filename embeds the organisation name, so the output directory is printed instead of the path. The account count, the fact that a manifest was written and every warning still print. Default filename: `{tenant}-{tenantid8}-tb-{date}-{accrual|cash}.csv`, so the 2 bases never overwrite each other. The `{tenant}` segment is sanitised for filesystem safety; see the [Filename reference](#filename-reference) appendix for the exact rules and their edge cases.
+Options: `--tenant "name-or-id"` (name substring, or an exact `tenantId` when display names collide), `--out relative/path.csv`, `--payments-only` (cash basis), `--version` (prints the command name and version, such as `export-tb 1.0.5`, and exits; `xero-tb-auth --version` works the same way), `--token-file path/to/token.json` (where the token cache lives; the flag beats the `XERO_TOKEN_FILE` environment variable, and the default is the per-user state directory: `~/.local/state/xero-trial-balance-export/token.json` on Unix, `%LOCALAPPDATA%\xero-trial-balance-export\token.json` on Windows. An existing `token.json` beside the executable takes precedence over the state default. Point `XERO_TOKEN_FILE` at an earlier Python cache to reuse it). `--out` must be a `.csv` path beneath the process working directory; absolute paths outside the working directory, `..` traversal and paths through an existing symlink that escapes that directory are rejected. A missing parent directory under `--out` is created rather than refused (`--out exports/tb.csv` makes `exports/` if it is not there), so a fetched report is never thrown away for want of a folder. `--quiet` drops the `Tenant:` line, the balance-check totals line and every written filename, in failure messages as well as successful ones, for a run whose log is not access-controlled; the default filename embeds the organisation name, so the output directory is printed instead of the path. The account count, the fact that a manifest was written and every warning still print. Default filename: `{tenant}-{tenantid8}-tb-{date}-{accrual|cash}.csv`, so the 2 bases never overwrite each other. The `{tenant}` segment is sanitised for filesystem safety; see the [Filename reference](#filename-reference) appendix for the exact rules and their edge cases.
 
 `--date` is an as-at date, not a range. Xero's `Reports/TrialBalance` endpoint takes
 only `date` and `paymentsOnly`, so this tool reproduces the `Trial Balance` report and
