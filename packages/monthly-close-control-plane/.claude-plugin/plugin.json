@@ -1,5 +1,5 @@
 {
-  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "close-review",
   "version": "2.1.0",
   "description": "Runs your installed close-control on trial-balance CSV files you name and answers only from the verified review pack. Needs the close-control executable.",

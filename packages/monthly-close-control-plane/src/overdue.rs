@@ -77,7 +77,10 @@ fn load(source: &SourceSnapshot, currency: &str, as_at: Date) -> Result<(String,
                 .map_err(|what| format!("{path}: row {} {what}", row.number))?,
         );
     }
-    Ok((tenant.unwrap_or_default(), invoices))
+    match tenant {
+        Some(tenant) => Ok((tenant, invoices)),
+        None => Err(format!("{path}: no invoices were supplied.")),
+    }
 }
 
 /// One register row's invoice, or the reason it is refused.
@@ -121,10 +124,6 @@ fn median(values: &mut [Decimal]) -> Decimal {
 
 fn whole(value: i64) -> Decimal {
     Decimal::parse(&value.to_string()).unwrap()
-}
-
-fn halves(value: &Decimal) -> String {
-    value.format_places(1).expect("bounded day count")
 }
 
 /// One customer's paid history at the as-at date, with the median days late,
@@ -177,10 +176,9 @@ fn history_json(history: &History) -> Json {
     ]);
     let names = ["median_days_late", "spread_days", "threshold_days"];
     for (index, name) in names.into_iter().enumerate() {
-        let value = history
-            .days
-            .as_ref()
-            .map_or(Json::Null, |days| Json::str(&halves(&days[index])));
+        let value = history.days.as_ref().map_or(Json::Null, |days| {
+            Json::str(&days[index].format_places(1).expect("bounded day count"))
+        });
         entry.set(name, value);
     }
     entry
@@ -467,5 +465,10 @@ mod tests {
             let error = run(row).unwrap_err().to_string();
             assert!(error.contains(expected), "{row}: {error}");
         }
+    }
+
+    #[test]
+    fn a_register_with_no_invoices_is_refused() {
+        assert_eq!(run("").unwrap_err(), "r.csv: no invoices were supplied.");
     }
 }

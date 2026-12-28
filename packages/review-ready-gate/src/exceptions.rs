@@ -7,15 +7,14 @@
 
 use crate::{
     Result,
-    models::Finding,
+    models::{Finding, SourceEvidence},
     pyjson::{self, Json},
-    pytext,
 };
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeSet, HashSet},
-    fs::{self, OpenOptions},
-    io::Write,
+    fs::{self, File, OpenOptions},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -28,6 +27,8 @@ const VALID_STATES: [&str; 6] = [
     "done",
     "skipped",
 ];
+/// Stands in for any other state, whose text may name a person.
+const UNKNOWN_STATE: &str = "unknown";
 
 fn hmac_sha256(key: &[u8], data: &[u8]) -> String {
     let mut k = [0u8; 64];
@@ -128,13 +129,8 @@ fn req_u64(obj: &Json, key: &str) -> Result<u64> {
         .ok_or_else(|| format!("exception ledger missing non-negative integer '{key}'"))
 }
 
-/// A finding on the ledger. Its reason may quote the ledger, whose text may
-/// hold characters that `view` refuses in a pack.
+/// A finding on the ledger. Its reason quotes no ledger text but an opaque ID.
 fn blocked(code: &str, reason: String, action: &str) -> Finding {
-    let reason = reason.replace(
-        |c: char| pytext::control_or_format(c.encode_utf8(&mut [0; 4]), false),
-        "\u{fffd}",
-    );
     Finding::new(code, "BLOCKED", "exception_ledger", reason, action)
 }
 
@@ -147,6 +143,8 @@ struct LedgerCtx<'a> {
 
 struct ParsedTask {
     task_id: String,
+    /// What a finding calls the task: an ID that is not opaque may name a person.
+    label: String,
     opaque_ref: String,
     state: String,
     preparer: String,
@@ -164,15 +162,25 @@ struct ParsedTask {
 }
 
 impl ParsedTask {
-    fn from_json(item: &Json) -> Result<Self> {
+    fn from_json(item: &Json, number: usize) -> Result<Self> {
         let requires_review = match item.get("requires_review") {
             Some(Json::Bool(b)) => *b,
             _ => return Err("exception ledger task missing boolean 'requires_review'".into()),
         };
+        let (task_id, state) = (req_str(item, "task_id")?, req_str(item, "state")?);
         Ok(Self {
-            task_id: req_str(item, "task_id")?,
+            label: if is_opaque_id(&task_id) {
+                task_id.clone()
+            } else {
+                format!("number {number}")
+            },
+            task_id,
             opaque_ref: req_str(item, "opaque_ref")?,
-            state: req_str(item, "state")?,
+            state: if VALID_STATES.contains(&state.as_str()) {
+                state
+            } else {
+                UNKNOWN_STATE.into()
+            },
             preparer: req_str(item, "preparer_principal")?,
             assignee: req_str(item, "assignee_principal")?,
             reviewer: opt_str(item, "reviewer_principal")?,
@@ -246,7 +254,7 @@ fn verify_done_task(ctx: &LedgerCtx<'_>, t: &ParsedTask, findings: &mut Vec<Find
     let Some(kr) = ctx.keyring else {
         findings.push(blocked(
             "KEYRING_REQUIRED",
-            format!("Task {} is done without --keyring.", t.task_id),
+            format!("Task {} is done without --keyring.", t.label),
             "Supply --keyring to verify approval_mac.",
         ));
         return;
@@ -256,7 +264,7 @@ fn verify_done_task(ctx: &LedgerCtx<'_>, t: &ParsedTask, findings: &mut Vec<Find
             "INVALID_APPROVAL_MAC",
             format!(
                 "Task {} has missing or invalid HMAC-SHA256 approval MAC.",
-                t.task_id
+                t.label
             ),
             "Re-approve the task with a valid keyring.",
         ));
@@ -267,7 +275,7 @@ fn verify_done_task(ctx: &LedgerCtx<'_>, t: &ParsedTask, findings: &mut Vec<Find
             "REVIEWER_MISMATCH",
             format!(
                 "Task {} approver does not match assigned reviewer.",
-                t.task_id
+                t.label
             ),
             "Require sign-off from the assigned independent reviewer.",
         ));
@@ -286,7 +294,7 @@ fn check_sod(t: &ParsedTask, findings: &mut Vec<Finding>) {
     if sod_bad {
         findings.push(blocked(
             "SEGREGATION_OF_DUTIES_VIOLATION",
-            format!("Task {} violates segregation of duties.", t.task_id),
+            format!("Task {} violates segregation of duties.", t.label),
             "Assign distinct preparer and reviewer principals.",
         ));
     }
@@ -312,7 +320,7 @@ fn check_task_principals_and_sod(ctx: &LedgerCtx<'_>, t: &ParsedTask, findings: 
             "UNREGISTERED_PRINCIPAL",
             format!(
                 "Task {} references an empty or unregistered principal.",
-                t.task_id
+                t.label
             ),
             "Use registered keyring principals.",
         ));
@@ -324,7 +332,7 @@ fn check_task_principals_and_sod(ctx: &LedgerCtx<'_>, t: &ParsedTask, findings: 
             "EXCEPTION_SIGN_OFF_MISSING",
             format!(
                 "Task {} is '{}' without independent sign-off.",
-                t.task_id, t.state
+                t.label, t.state
             ),
             "Complete independent reviewer sign-off.",
         ));
@@ -336,7 +344,7 @@ fn check_task_principals_and_sod(ctx: &LedgerCtx<'_>, t: &ParsedTask, findings: 
     {
         findings.push(blocked(
             "INVALID_APPROVAL_MAC",
-            format!("Task {} holds approval fields but is not done.", t.task_id),
+            format!("Task {} holds approval fields but is not done.", t.label),
             "Restore the approved ledger, or approve the task again.",
         ));
     }
@@ -346,10 +354,11 @@ fn check_task_principals_and_sod(ctx: &LedgerCtx<'_>, t: &ParsedTask, findings: 
 fn check_task(
     ctx: &LedgerCtx<'_>,
     item: &Json,
+    number: usize,
     seen: &mut BTreeSet<String>,
     findings: &mut Vec<Finding>,
 ) -> Result<()> {
-    let t = ParsedTask::from_json(item)?;
+    let t = ParsedTask::from_json(item, number)?;
     if !is_opaque_id(&t.task_id) || !is_opaque_id(&t.opaque_ref) {
         findings.push(blocked(
             "INVALID_OPAQUE_REF",
@@ -360,14 +369,14 @@ fn check_task(
     if !seen.insert(t.task_id.clone()) {
         findings.push(blocked(
             "DUPLICATE_TASK_ID",
-            format!("Duplicate task_id {}.", t.task_id),
+            format!("Duplicate task_id {}.", t.label),
             "Deduplicate task_id entries.",
         ));
     }
-    if !VALID_STATES.contains(&t.state.as_str()) {
+    if t.state == UNKNOWN_STATE {
         findings.push(blocked(
             "INVALID_TASK_STATE",
-            format!("Task {} has invalid state '{}'.", t.task_id, t.state),
+            format!("Task {} has a state the ledger does not define.", t.label),
             "Use a valid TaskState.",
         ));
     }
@@ -376,7 +385,7 @@ fn check_task(
             "LEDGER_VERSION_INCONSISTENT",
             format!(
                 "Task {} version {} exceeds ledger_version.",
-                t.task_id, t.version
+                t.label, t.version
             ),
             "Regenerate ledger cleanly.",
         ));
@@ -387,20 +396,24 @@ fn check_task(
 
 /// The findings on the ledger that hold its pack.
 pub fn validate_exception_ledger(path: &Path, keyring_path: Option<&Path>) -> Result<Vec<Finding>> {
-    exception_ledger_findings(path, keyring_path).map(|(_, findings)| findings)
+    review_ledger(path, keyring_path).map(|ledger| ledger.findings)
 }
 
-/// The ledger's entity and the findings that hold its pack.
-pub(crate) fn exception_ledger_findings(
-    path: &Path,
-    keyring_path: Option<&Path>,
-) -> Result<(String, Vec<Finding>)> {
+/// A checked ledger: its entity, its digest and the findings that hold its pack.
+pub(crate) struct LedgerReview {
+    pub entity: String,
+    pub source: SourceEvidence,
+    pub findings: Vec<Finding>,
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "checks one ledger's header, then each task"
+)]
+pub(crate) fn review_ledger(path: &Path, keyring_path: Option<&Path>) -> Result<LedgerReview> {
     let raw = fs::read_to_string(path).map_err(|e| format!("cannot read exception ledger: {e}"))?;
     let doc = pyjson::loads(&raw).map_err(|e| format!("invalid exception ledger JSON: {e:?}"))?;
-    let keyring = match keyring_path {
-        Some(p) => Some(VerifierKeyring::load(p)?),
-        None => None,
-    };
+    let keyring = keyring_path.map(VerifierKeyring::load).transpose()?;
     let schema_version = req_u64(&doc, "schema_version")?;
     let ledger_version = req_u64(&doc, "ledger_version")?;
     let entity_id = req_str(&doc, "entity_id")?;
@@ -437,15 +450,24 @@ pub(crate) fn exception_ledger_findings(
         keyring: keyring.as_ref(),
     };
     let mut seen = BTreeSet::new();
-    for item in tasks {
-        check_task(&ctx, item, &mut seen, &mut findings)?;
+    for (index, item) in tasks.iter().enumerate() {
+        check_task(&ctx, item, index + 1, &mut seen, &mut findings)?;
     }
-    Ok((entity_id, findings))
+    Ok(LedgerReview {
+        entity: entity_id,
+        source: SourceEvidence {
+            slot: "exception_ledger".into(),
+            // The operator chose the file's own name, which may name a client.
+            filename: "exception_ledger".into(),
+            sha256: crate::sha256(raw.as_bytes()),
+        },
+        findings,
+    })
 }
 
 const HEX_PREFIXES: &[&str] = &[
     "prn", "rec", "cnt", "abn", "txn", "dup", "acc", "bnk", "sch", "tim", "stm", "ent", "ex",
-    "tsk", "org", "ref", "run",
+    "tsk", "org", "ref", "run", "evd", "cov", "oop",
 ];
 
 /// Accepts only prefixed lowercase hex opaque identifiers (`<prefix>_<16..64 hex>`).
@@ -474,6 +496,58 @@ fn io_err(e: std::io::Error) -> String {
     format!("audit log I/O error: {e}")
 }
 
+const AUDIT_FIELDS: [&str; 6] = [
+    "timestamp",
+    "actor_hash",
+    "opaque_entity_id",
+    "action",
+    "opaque_record_ids",
+    "outcome",
+];
+
+fn open_log(path: &Path, csv: bool) -> Result<File> {
+    if path.try_exists().map_err(io_err)? && !path.is_file() {
+        return Err("the --audit-log path is not a regular file".into());
+    }
+    let mut file = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(path)
+        .map_err(io_err)?;
+    let mut first = String::new();
+    let size = BufReader::new(&file)
+        .read_line(&mut first)
+        .map_err(io_err)?;
+    if size == 0 {
+        return Ok(file);
+    }
+    let line = first.strip_prefix('\u{feff}').unwrap_or(&first);
+    let valid = if csv {
+        line.trim_end_matches(['\r', '\n'])
+            .split(',')
+            .eq(AUDIT_FIELDS)
+    } else {
+        pyjson::loads(line).is_ok_and(|event| {
+            event.has_exact_keys(&AUDIT_FIELDS)
+                && event
+                    .at("opaque_record_ids")
+                    .as_array()
+                    .is_some_and(|ids| ids.iter().all(|id| id.as_pystr().is_some()))
+                && AUDIT_FIELDS
+                    .iter()
+                    .all(|key| *key == "opaque_record_ids" || event.at(key).as_pystr().is_some())
+        })
+    };
+    file.seek(SeekFrom::End(-1)).map_err(io_err)?;
+    let mut last = [0];
+    file.read_exact(&mut last).map_err(io_err)?;
+    if !valid || last[0] != b'\n' {
+        return Err("the --audit-log file is not an audit log; nothing was added to it".into());
+    }
+    Ok(file)
+}
+
 pub fn append_audit_log(
     path: &Path,
     hmac_key: &[u8],
@@ -481,45 +555,50 @@ pub fn append_audit_log(
     actor_id: &str,
     status: &str,
 ) -> Result<()> {
+    let append = prepare_audit_log(path, hmac_key, entity_id, actor_id, status)?;
+    append()
+}
+
+/// Open and check the destination now. Write the event only after publication.
+pub(crate) fn prepare_audit_log(
+    path: &Path,
+    hmac_key: &[u8],
+    entity_id: &str,
+    actor_id: &str,
+    status: &str,
+) -> Result<impl FnOnce() -> Result<()>> {
     let outcome = status.to_ascii_lowercase();
     if !is_entity_id(entity_id) || !is_audit_label(&outcome) {
         return Err("audit log entity_id must be opaque hex and outcome a lowercase label".into());
     }
-    let ts = utc_now();
     let actor_hash = format!(
         "prn_{}",
         &hmac_sha256(hmac_key, format!("arp:audit-actor:{actor_id}").as_bytes())[..16]
     );
-    let is_csv = path
+    let csv = path
         .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .map_err(io_err)?;
-    let line = if is_csv {
-        if file.metadata().map_err(io_err)?.len() == 0 {
-            writeln!(
-                file,
-                "timestamp,actor_hash,opaque_entity_id,action,opaque_record_ids,outcome"
-            )
-            .map_err(io_err)?;
-        }
-        format!("{ts},{actor_hash},{entity_id},review_ready_gate,,{outcome}")
-    } else {
-        let event = Json::object([
-            ("timestamp", Json::str(&ts)),
-            ("actor_hash", Json::str(&actor_hash)),
-            ("opaque_entity_id", Json::str(entity_id)),
-            ("action", Json::str("review_ready_gate")),
-            ("opaque_record_ids", Json::Array(Vec::new())),
-            ("outcome", Json::str(&outcome)),
-        ]);
-        pyjson::dumps(&event, false)
-    };
-    writeln!(file, "{line}").map_err(io_err)
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("csv"));
+    let mut file = open_log(path, csv)?;
+    Ok(move || {
+        let ts = utc_now();
+        let line = if csv {
+            if file.metadata().map_err(io_err)?.len() == 0 {
+                writeln!(file, "{}", AUDIT_FIELDS.join(",")).map_err(io_err)?;
+            }
+            format!("{ts},{actor_hash},{entity_id},review_ready_gate,,{outcome}")
+        } else {
+            let event = Json::object([
+                ("timestamp", Json::str(&ts)),
+                ("actor_hash", Json::str(&actor_hash)),
+                ("opaque_entity_id", Json::str(entity_id)),
+                ("action", Json::str("review_ready_gate")),
+                ("opaque_record_ids", Json::Array(Vec::new())),
+                ("outcome", Json::str(&outcome)),
+            ]);
+            pyjson::dumps(&event, false)
+        };
+        writeln!(file, "{line}").map_err(io_err)
+    })
 }
 
 #[cfg(test)]
@@ -594,9 +673,9 @@ mod tests {
             assert!(TASK.contains(from), "{from}");
             let path = dir.join("ledger.json");
             fs::write(&path, TASK.replace(from, to).replace("MAC", mac)).unwrap();
-            let (entity, findings) = exception_ledger_findings(&path, Some(&kr)).unwrap();
-            assert_eq!(entity, "ent_000000000000000a");
-            findings.into_iter().map(|f| f.code).collect()
+            let ledger = review_ledger(&path, Some(&kr)).unwrap();
+            assert_eq!(ledger.entity, "ent_000000000000000a");
+            ledger.findings.into_iter().map(|f| f.code).collect()
         };
         assert!(codes(CURRENT, "", "").is_empty());
         assert!(codes(EARLIER, "", "").is_empty());
@@ -658,7 +737,7 @@ mod tests {
         )
         .unwrap();
         let findings = validate_exception_ledger(&path, Some(&kr)).unwrap();
-        assert!(findings[0].reason.ends_with("invalid state 'x\u{fffd}'."));
+        assert!(findings[0].reason.ends_with("does not define."));
     }
 
     #[test]
@@ -689,17 +768,31 @@ mod tests {
         let ent = "ent_000000000000000a";
         let log = dir.join("audit.jsonl");
         append_audit_log(&log, key, ent, "rev_b", "BLOCKED").unwrap();
+        append_audit_log(&log, key, ent, "rev_b", "READY").unwrap();
         assert!(
             fs::read_to_string(&log)
                 .unwrap()
                 .contains("\"outcome\": \"blocked\"")
         );
-        let csv = dir.join("audit.csv");
+        let csv = dir.join("audit.CSV");
+        std::fs::write(&csv, b"").unwrap();
         append_audit_log(&csv, key, ent, "rev_b", "READY").unwrap();
         append_audit_log(&csv, key, ent, "rev_b", "READY").unwrap();
         assert_eq!(fs::read_to_string(&csv).unwrap().lines().count(), 3);
         assert!(append_audit_log(&log, key, "alice", "rev_b", "READY").is_err());
         assert!(append_audit_log(&dir.0, key, ent, "rev_b", "READY").is_err());
+        for path in [&log, &csv] {
+            let text = fs::read_to_string(path).unwrap();
+            let partial = text.strip_suffix('\n').unwrap();
+            fs::write(path, partial).unwrap();
+            assert!(append_audit_log(path, key, ent, "rev_b", "READY").is_err());
+            assert_eq!(fs::read_to_string(path).unwrap(), partial);
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_fields_short_keys_and_non_boolean_flags() {
+        let dir = TempDir::new();
         assert!(req_str(&Json::object([]), "k").is_err());
         assert!(opt_str(&Json::object([("k", Json::int(1))]), "k").is_err());
         assert!(req_u64(&Json::object([]), "k").is_err());

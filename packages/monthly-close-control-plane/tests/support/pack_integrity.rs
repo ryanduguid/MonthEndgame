@@ -83,21 +83,7 @@ fn change_summary(files: &mut BTreeMap<String, Vec<u8>>, before: &str, after: &s
     assert_ne!(before, after);
     files.insert(SUMMARY.into(), text.replacen(before, after, 1).into_bytes());
 }
-fn inventory(path: &Path) -> BTreeMap<String, (Vec<u8>, SystemTime)> {
-    fs::read_dir(path)
-        .unwrap()
-        .map(|entry| {
-            let entry = entry.unwrap();
-            (
-                entry.file_name().into_string().unwrap(),
-                (
-                    fs::read(entry.path()).unwrap(),
-                    entry.metadata().unwrap().modified().unwrap(),
-                ),
-            )
-        })
-        .collect()
-}
+include!("inventory.rs");
 fn bounded_output(command: &mut Command) -> Output {
     let capture = TempDir::new();
     let stdout = capture.join("stdout");
@@ -939,6 +925,46 @@ fn summary_status_and_source_digest_lines_must_have_one_consistent_witness() {
     }
     files.insert(SUMMARY.into(), text.into_bytes());
     refused(&files, "no source-evidence digest lines");
+}
+
+#[test]
+fn a_line_added_above_the_scope_or_among_the_digests_is_refused() {
+    let approval = "Reviewed and approved for sign-off.";
+    for baseline in [
+        query_pack(None),
+        evidence_pack(),
+        archived_query_pack(&query_pack(None)),
+    ] {
+        displayed(&baseline);
+        let doc = document(&baseline);
+        let (label, digest) = doc.at("source_sha256").as_object().unwrap().last().unwrap();
+        let digest = format!(
+            "- `{}`: `{}`\n",
+            label.os_text(),
+            digest.as_pystr().unwrap().os_text()
+        );
+        for (before, after, diagnostic) in [
+            (
+                "## Scope\n",
+                format!("{approval}\n\n## Scope\n"),
+                "above the Scope section",
+            ),
+            (
+                "# Monthly Close Review Pack\n",
+                format!("# Monthly Close Review Pack\n{approval}\n"),
+                "above the Scope section",
+            ),
+            (
+                &digest,
+                format!("{digest}- {approval}\n"),
+                "'Source evidence' section",
+            ),
+        ] {
+            let mut files = baseline.clone();
+            change_summary(&mut files, before, &after);
+            refused(&files, diagnostic);
+        }
+    }
 }
 
 #[test]

@@ -139,7 +139,7 @@ cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" data/Rust-CO
 
 If the job reports another musl version, replace the text after the musl
 heading in `about.hbs` with that release's `COPYRIGHT` from
-<https://musl.libc.org/releases/>, update the version in the heading and the
+<https://musl.libc.org/releases.html>, update the version in the heading and the
 version in `NOTICE`, then regenerate `THIRD-PARTY-LICENSES.txt`.
 `Python-LICENSE.txt` is CPython's licence, for the code that `NOTICE` names as
 adapting CPython. `Unicode-LICENSE.txt` covers the Unicode Character Database

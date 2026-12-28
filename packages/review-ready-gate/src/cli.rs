@@ -494,13 +494,25 @@ fn gate(args: &Arguments) -> i32 {
         || Decimal::parse("0.01").unwrap(),
         |text| parse_tolerance(text).unwrap(),
     );
-    let mut pack = match engine::review_requiring(
+    let ledger = exc_ledger
+        .as_deref()
+        .map(|path| exceptions::review_ledger(path, keyring_path.as_deref()));
+    let ledger = match ledger.transpose() {
+        Ok(ledger) => ledger,
+        Err(e) => {
+            crate::errln!("review-ready: input error: {e}");
+            return 1;
+        }
+    };
+    let ledger_entity = ledger.as_ref().map(|ledger| ledger.entity.clone());
+    let mut pack = match engine::review_with_ledger(
         args.text("--profile"),
         &pack_dir,
         note.as_deref(),
         tolerance,
         &args.documents,
         &args.required_controls,
+        ledger,
     ) {
         Ok(pack) => pack,
         Err(e) => {
@@ -508,22 +520,6 @@ fn gate(args: &Arguments) -> i32 {
             return 1;
         }
     };
-    let mut ledger_entity = None;
-    if let Some(ledger_path) = &exc_ledger {
-        match exceptions::exception_ledger_findings(ledger_path, keyring_path.as_deref()) {
-            Ok((entity, extra)) => {
-                ledger_entity = Some(entity);
-                if !extra.is_empty() {
-                    pack.findings.extend(extra);
-                    pack.status = engine::overall(&pack.findings).into();
-                }
-            }
-            Err(e) => {
-                crate::errln!("review-ready: input error: {e}");
-                return 1;
-            }
-        }
-    }
     let audit = audit_log_path.map(|log_path| {
         audit_identity(
             args,
@@ -547,10 +543,28 @@ fn gate(args: &Arguments) -> i32 {
     if record {
         pack.producer = Some(report::producer());
     }
-    let outputs = {
-        let _managed = publication::ManagedPublication::new();
-        report::write_review_pack(&pack, &output)
-    };
+    let outputs = (|| -> crate::Result<_> {
+        let append = audit
+            .as_ref()
+            .map(|(log, key, entity)| {
+                if resolve_input_child(log)?
+                    .parent()
+                    .is_some_and(|p| pypath::same_path(p, &output))
+                {
+                    fs::create_dir_all(&output).map_err(|e| e.to_string())?;
+                }
+                exceptions::prepare_audit_log(log, key, entity, "gate_runner", &pack.status)
+            })
+            .transpose()?;
+        let paths = {
+            let _managed = publication::ManagedPublication::new();
+            report::write_review_pack(&pack, &output)?
+        };
+        if let Some(append) = append {
+            append()?;
+        }
+        Ok(paths)
+    })();
     let outputs = match outputs {
         Ok(paths) => paths,
         Err(e) => {
@@ -558,13 +572,6 @@ fn gate(args: &Arguments) -> i32 {
             return 1;
         }
     };
-    if let Some((log_path, key, entity)) = &audit
-        && let Err(e) =
-            exceptions::append_audit_log(log_path, key, entity, "gate_runner", &pack.status)
-    {
-        crate::errln!("review-ready: output error: {e}");
-        return 1;
-    }
     crate::outln!(
         "review-ready: {}; {} finding(s)",
         pack.status,

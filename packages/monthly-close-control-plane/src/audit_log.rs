@@ -13,8 +13,8 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 use std::{
-    fs::OpenOptions,
-    io::Write,
+    fs::{File, OpenOptions},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -100,7 +100,9 @@ pub fn hash_ref(key: &[u8], domain: &str, raw: &str) -> String {
 
 pub fn validate_timestamp(ts: &str) -> Result<()> {
     let b = ts.as_bytes();
+    // `parse` takes a leading `+`.
     let ok = b.len() == 20
+        && !ts.contains('+')
         && b[10] == b'T'
         && b[13] == b':'
         && b[16] == b':'
@@ -115,9 +117,9 @@ pub fn validate_timestamp(ts: &str) -> Result<()> {
     Ok(())
 }
 
-const OPAQUE_PREFIXES: [&str; 17] = [
+const OPAQUE_PREFIXES: [&str; 20] = [
     "prn", "rec", "cnt", "abn", "txn", "dup", "acc", "bnk", "sch", "tim", "stm", "ent", "ex",
-    "tsk", "org", "ref", "run",
+    "tsk", "org", "ref", "run", "evd", "cov", "oop",
 ];
 
 fn is_valid_hex_hash(
@@ -274,24 +276,80 @@ fn io_err(e: std::io::Error) -> String {
     format!("audit log I/O error: {e}")
 }
 
-pub fn append_event(path: &Path, event: &AuditEvent<'_>) -> Result<()> {
-    validate_event(event)?;
-    let is_csv = path
-        .extension()
+const AUDIT_FIELDS: [&str; 6] = [
+    "timestamp",
+    "actor_hash",
+    "opaque_entity_id",
+    "action",
+    "opaque_record_ids",
+    "outcome",
+];
+
+fn csv_log(path: &Path) -> bool {
+    path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
-    let mut file = OpenOptions::new()
+        .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
+}
+
+/// Check the format and final record boundary before any ledger or report changes.
+fn check_log(path: &Path) -> Result<()> {
+    let metadata = match path.metadata() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        other => other.map_err(io_err)?,
+    };
+    if !metadata.is_file() {
+        return Err("the --audit-log path is not a regular file".into());
+    }
+    if metadata.len() == 0 {
+        return Ok(());
+    }
+    let mut first = String::new();
+    let mut file = File::open(path).map_err(io_err)?;
+    BufReader::new(&file)
+        .read_line(&mut first)
+        .map_err(io_err)?;
+    let line = first.strip_prefix('\u{feff}').unwrap_or(&first);
+    let valid = if csv_log(path) {
+        line.trim_end_matches(['\r', '\n'])
+            .split(',')
+            .eq(AUDIT_FIELDS)
+    } else {
+        pyjson::loads(line).is_ok_and(|event| {
+            event.has_exact_keys(&AUDIT_FIELDS)
+                && AUDIT_FIELDS.iter().all(|key| match *key {
+                    "opaque_record_ids" => event
+                        .at(key)
+                        .as_array()
+                        .is_some_and(|ids| ids.iter().all(|id| id.as_pystr().is_some())),
+                    _ => event.at(key).as_pystr().is_some(),
+                })
+        })
+    };
+    file.seek(SeekFrom::End(-1)).map_err(io_err)?;
+    let mut last = [0];
+    file.read_exact(&mut last).map_err(io_err)?;
+    if !valid || last[0] != b'\n' {
+        return Err("the --audit-log file is not an audit log; nothing was added to it".into());
+    }
+    Ok(())
+}
+
+/// The log open to append to, created if there is none.
+pub fn open(path: &Path) -> Result<File> {
+    check_log(path)?;
+    OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
-        .map_err(io_err)?;
-    let line = if is_csv {
+        .map_err(io_err)
+}
+
+pub fn append_event(path: &Path, event: &AuditEvent<'_>) -> Result<()> {
+    validate_event(event)?;
+    let mut file = open(path)?;
+    let line = if csv_log(path) {
         if file.metadata().map_err(io_err)?.len() == 0 {
-            writeln!(
-                file,
-                "timestamp,actor_hash,opaque_entity_id,action,opaque_record_ids,outcome"
-            )
-            .map_err(io_err)?;
+            writeln!(file, "{}", AUDIT_FIELDS.join(",")).map_err(io_err)?;
         }
         format!(
             "{},{},{},{},{},{}",
@@ -331,7 +389,7 @@ mod tests {
     use crate::test_support::TempDir;
 
     #[test]
-    fn hmac_utc_and_audit_log_write_and_reject_pii() {
+    fn hmac_and_utc_timestamps_match_their_formats() {
         // RFC 4231 Test Case 2 (key = "Jefe", data = "what do ya want for nothing?")
         assert_eq!(
             hmac_sha256(b"Jefe", b"what do ya want for nothing?"),
@@ -341,7 +399,11 @@ mod tests {
         assert_eq!(hmac_sha256(&[0xaa; 80], b"data").len(), 64);
         assert!(validate_timestamp(&utc_now()).is_ok());
         assert!(validate_timestamp("2026-13-01T00:00:00Z").is_err());
+        assert!(validate_timestamp("2026-12-07T+1:+2:+3Z").is_err());
+    }
 
+    #[test]
+    fn audit_writes_preserve_existing_records() {
         let dir = TempDir::new();
         let k1 = ephemeral_hash_key().unwrap();
         let k2 = b"second-distinct-key-material-32b";
@@ -368,16 +430,25 @@ mod tests {
         };
         let jsonl = dir.join("audit.jsonl");
         append_event(&jsonl, &event).unwrap();
+        append_event(&jsonl, &event).unwrap();
         assert!(
             std::fs::read_to_string(&jsonl)
                 .unwrap()
                 .contains("\"action\": \"health_check\"")
         );
-        let csv = dir.join("audit.csv");
+        let csv = dir.join("audit.CSV");
+        std::fs::write(&csv, b"").unwrap();
         append_event(&csv, &event).unwrap();
         append_event(&csv, &event).unwrap();
         assert_eq!(std::fs::read_to_string(&csv).unwrap().lines().count(), 3);
         assert!(append_event(&dir.0, &event).is_err());
+        for path in [&jsonl, &csv] {
+            let text = std::fs::read_to_string(path).unwrap();
+            let partial = text.strip_suffix('\n').unwrap();
+            std::fs::write(path, partial).unwrap();
+            assert!(append_event(path, &event).is_err());
+            assert_eq!(std::fs::read_to_string(path).unwrap(), partial);
+        }
     }
 
     #[test]
