@@ -547,7 +547,7 @@ if [ -n "\${FAKE_GH_FAIL_SUBSTR:-}" ]; then
         *"\${FAKE_GH_FAIL_SUBSTR}"*) exit 1 ;;
     esac
 fi
-printf '%s\n' "\${FAKE_GH_REPO_ID:-1327342413}"
+printf '%s\n' "\${FAKE_GH_REPO_ID-1327342413}"
 exit "\${FAKE_GH_EXIT:-0}"
 EOF
     chmod -- 0755 "${shim_dir}/gh"
@@ -570,6 +570,7 @@ EOF
     assert_contains "$log_content" "--source-digest ${src_sha}" "attestation-source-digest"
     assert_contains "$log_content" "--signer-digest ${sig_sha}" "attestation-signer-digest"
     assert_contains "$log_content" "--owner ryanduguid --source-ref" "attestation-owner"
+    assert_contains "$log_content" "--format json --jq [.[].verificationResult.signature.certificate.sourceRepositoryIdentifier]|unique|.[]" "attestation-repository-id"
 
     set +e
     out="$(PATH="${shim_dir}:${PATH}" TMPDIR="$tmp_dir" FAKE_GH_EXIT=1 \
@@ -592,17 +593,19 @@ EOF
     [ ! -e "${case_dir}/bin-fail-archive/close-control" ] || fail "attestation-fail-archive installed binary"
     assert_tmpdir_clean "$tmp_dir" "attestation-fail-archive"
 
-    # A valid signature from another repository of the same owner -> must install nothing
-    set +e
-    out="$(PATH="${shim_dir}:${PATH}" TMPDIR="$tmp_dir" FAKE_GH_REPO_ID=1 \
-        CLOSE_CONTROL_RELEASE_BASE_URL="file://${rel_dir}" \
-        sh "$INSTALLER" --install-dir "${case_dir}/bin-other-repo" --verify-attestation 2>&1)"
-    rc=$?
-    set -e
-    [ "$rc" -ne 0 ] || fail "attestation-other-repo unexpectedly succeeded"
-    assert_contains "$out" "names another repository" "attestation-other-repo"
-    [ ! -e "${case_dir}/bin-other-repo/close-control" ] || fail "attestation-other-repo installed binary"
-    assert_tmpdir_clean "$tmp_dir" "attestation-other-repo"
+    # Signed by another repository of the same owner, by 2, or by none named -> must install nothing
+    for signed_by in "1" "1 1327342413" ""; do
+        set +e
+        out="$(PATH="${shim_dir}:${PATH}" TMPDIR="$tmp_dir" FAKE_GH_REPO_ID="$signed_by" \
+            CLOSE_CONTROL_RELEASE_BASE_URL="file://${rel_dir}" \
+            sh "$INSTALLER" --install-dir "${case_dir}/bin-other-repo" --verify-attestation 2>&1)"
+        rc=$?
+        set -e
+        [ "$rc" -ne 0 ] || fail "attestation signed by '${signed_by}' unexpectedly succeeded"
+        assert_contains "$out" "names another repository" "attestation-other-repo"
+        [ ! -e "${case_dir}/bin-other-repo/close-control" ] || fail "attestation-other-repo installed binary"
+        assert_tmpdir_clean "$tmp_dir" "attestation-other-repo"
+    done
 
     # --verify-attestation with gh absent from PATH fails closed
     no_gh_dir="${case_dir}/no-gh-path"
