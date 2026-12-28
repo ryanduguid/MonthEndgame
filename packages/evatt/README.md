@@ -2,7 +2,7 @@
 
 | Binary | Version | Command |
 | --- | --- | --- |
-| `evatt` | `1.0.0` | `evatt` |
+| `evatt` | `1.0.1` | `evatt` |
 
 This checkout builds a standalone Rust binary. It needs no installed Python.
 The Python import API and map-writing facility have been removed. Version

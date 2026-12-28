@@ -621,7 +621,7 @@ def compare(env, case, keep):
             for rel in sorted(set(files_py) | set(files_rs)):
                 a, b = files_py.get(rel), files_rs.get(rel)
                 if rel.endswith("receipt.json") and isinstance(a, bytes) and isinstance(b, bytes):
-                    a, b = (x.replace(b'"code_version": "0.2.6"', b'"code_version": "<v>"').replace(b'"code_version": "1.0.0"', b'"code_version": "<v>"') for x in (a, b))
+                    a, b = (x.replace(b'"code_version": "0.2.6"', b'"code_version": "<v>"').replace(b'"code_version": "1.0.1"', b'"code_version": "<v>"') for x in (a, b))
                 if a != b:
                     problems.append(f"file {rel}\n  python: {str(a)[:400]}\n  rust:   {str(b)[:400]}")
         if problems and keep:

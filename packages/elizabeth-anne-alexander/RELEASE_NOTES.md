@@ -1,3 +1,12 @@
+# v1.0.1
+
+The gate preserves the surrounding text when it redacts an incomplete encoded
+marker. The command and policy are unchanged. Download the native executable
+from GitHub. The final PyPI release remains 1.0.0.
+
+- Checking a JSON object for duplicate keys now takes time proportional to its
+  number of keys, not to the square of it. Refusals are unchanged.
+
 # v1.0.0
 
 Licence: AGPL-3.0-or-later with additional attribution terms under section 7(b)
@@ -24,11 +33,6 @@ Differences from 0.2.6:
 - Operating-system error text inside a refusal message (the part after the path) can be worded differently, particularly on Windows.
 - An unwritable stdout or stderr gives 0.2.6's exit code: `120` when buffered output cannot be flushed at exit, `1` when an unbuffered (`PYTHONUNBUFFERED`) status line cannot be written. Where 0.2.6 printed a traceback for that failure, the binary prints one `internal error:` line ending in the exception line, which names `BrokenPipeError` for a broken pipe outside Windows and `OSError` otherwise.
 
-
-# Unreleased
-
-- Checking a JSON object for duplicate keys now takes time proportional to its
-  number of keys, not to the square of it. Refusals are unchanged.
 
 # v0.2.6
 

@@ -1,3 +1,12 @@
+# v1.0.1
+
+Redaction now handles incomplete encoded markers without losing the surrounding
+text. The checks for ordinary text and encoded values do less repeated work.
+
+Use the version that created a disclosure record to verify it. `disclosure-check`
+compares the recorded tool version as well as the output, map, destination and
+decision reference. Keep 1.0.0 for records made with that version.
+
 # v1.0.0
 
 - New `hook post-tool` and `hook pre-tool` mask TFNs, ABNs, ACNs and Medicare

@@ -17,9 +17,8 @@ use std::{
 };
 
 const SCHEMA: &str = "calculation-evidence/1";
-/// The id evidence files carried before 1.3.0. Still read, and recorded as the
-/// file states it, until 1.4.0 removes it; the frozen differential corpus
-/// supplies files with this id, so its removal must rewrite them too.
+/// Preserve the schema ID from evidence written before 1.3.0. The frozen
+/// differential corpus still includes records with this ID.
 const PREVIOUS_SCHEMA: &str = "lodgeit-calculation-evidence/1";
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 static NULL: Json = Json::Null;
