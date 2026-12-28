@@ -104,7 +104,7 @@ apply step 4.
 4. Rehearse the release from `main` with a dry run:
 
     ```bash
-    gh workflow run release-xero-trial-balance-export.yml --repo ryanduguid/accounting-review-pipeline --ref main
+    gh workflow run release-xero-trial-balance-export.yml --repo ryanduguid/MonthEndgame --ref main
     ```
 
     A manual dispatch runs the same checks, 6 target builds, admission, SBOMs
@@ -153,11 +153,15 @@ delete or reuse a protected release tag; cut a new version instead.
 ## Verify a release
 
 Download an explicit tag and target, never `latest`. The signer digest comes
-from the caller at the tagged commit, so the recipe stays right when the pin moves:
+from the caller at the tagged commit, so the recipe stays right when the pin moves.
+
+Releases signed whilst this repository was called `accounting-review-pipeline`
+carry that name, so a check by the new name refuses them. The recipe pins the owner
+and the tagged commit instead, which the rename does not change:
 
 ```bash
 tag=xero-trial-balance-export/v1.0.3
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 version="${tag#xero-trial-balance-export/v}"
 asset="xero-trial-balance-export-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -166,7 +170,7 @@ policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/.github/workflows/release-xero-trial-balance-export.yml?ref=$release_commit" \
   | sed -n 's#.*release-policy/\.github/workflows/release-binary\.yml@\([0-9a-f]\{40\}\).*#\1#p')"
 test -n "$policy_sha"
-pins=(--repo "$repo" --source-ref "refs/tags/$tag" --source-digest "$release_commit"
+pins=(--owner ryanduguid --source-ref "refs/tags/$tag" --source-digest "$release_commit"
       --signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml
       --signer-digest "$policy_sha")
 gh release download "$tag" -R "$repo" --pattern SHA256SUMS --pattern "$asset"
@@ -193,8 +197,8 @@ Versions 0.1.x were Python releases, and 0.1.15 is the last. Their tags, PyPI
 artefacts and release history remain historical records. Do not move or reuse
 them.
 
-The Accounting Review Pipeline
-[releases](https://github.com/ryanduguid/accounting-review-pipeline/releases)
+MonthEndgame
+[releases](https://github.com/ryanduguid/MonthEndgame/releases)
 are canonical from `xero-trial-balance-export/v0.1.6` onward. Releases through
 v0.1.4 were published from the standalone `xero-trial-balance-export` repository,
 which was retired in September 2026; of those, only v0.1.4 is on
@@ -254,7 +258,7 @@ Every future release tag must point to a commit reachable from protected `main`.
 3. From an operator session authenticated with repository Administration read access, run:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`. The Actions `GITHUB_TOKEN` cannot be granted repository Administration read access, so the tag workflow cannot perform this preflight itself.
@@ -263,9 +267,9 @@ Every future release tag must point to a commit reachable from protected `main`.
    creation, and blocks tag updates and deletion:
 
     ```bash
-    ruleset_id="$(gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/rulesets --jq '.[] | select(.name == "Protect version tags" and .target == "tag" and .enforcement == "active") | .id')"
+    ruleset_id="$(gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/rulesets --jq '.[] | select(.name == "Protect version tags" and .target == "tag" and .enforcement == "active") | .id')"
     test -n "$ruleset_id"
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" "repos/ryanduguid/accounting-review-pipeline/rulesets/$ruleset_id" --jq '{enforcement, bypass_actors, conditions, rules}'
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" "repos/ryanduguid/MonthEndgame/rulesets/$ruleset_id" --jq '{enforcement, bypass_actors, conditions, rules}'
     ```
 
     Stop unless the returned configuration has an empty `bypass_actors` array,
@@ -299,7 +303,7 @@ Verify a downloaded Python release with:
 
 ```bash
 tag=xero-trial-balance-export/v0.1.15
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 version="${tag#xero-trial-balance-export/v}"
 wheel="xero_trial_balance_export-${version}-py3-none-any.whl"
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -312,12 +316,12 @@ release_dir="release-${tag//\//-}"
 gh release download "$tag" -R "$repo" --dir "$release_dir"
 cd "$release_dir"
 sha256sum --check SHA256SUMS
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \
   --signer-workflow ryanduguid/release-policy/.github/workflows/release-python.yml \
   --signer-digest "$policy_sha"
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --predicate-type https://spdx.dev/Document/v2.3 \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \

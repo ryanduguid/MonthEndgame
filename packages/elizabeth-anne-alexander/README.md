@@ -2,7 +2,7 @@
 
 | Command | Build from source | Released executables |
 | --- | --- | --- |
-| `elizabeth-anne-alexander` | `cargo build --locked --release` | [GitHub releases](https://github.com/ryanduguid/accounting-review-pipeline/releases) tagged `elizabeth-anne-alexander/v<version>`, for Linux, macOS and Windows (x86_64 and arm64) |
+| `elizabeth-anne-alexander` | `cargo build --locked --release` | [GitHub releases](https://github.com/ryanduguid/MonthEndgame/releases) tagged `elizabeth-anne-alexander/v<version>`, for Linux, macOS and Windows (x86_64 and arm64) |
 
 From 1.0.0 the gate is a standalone Rust binary. Its command, subcommands, flags, exit codes and output files match 0.2.6; the `elizabeth_anne_alexander` Python import no longer exists. `pip install elizabeth-anne-alexander==1.0.0` installs the same executable and is the final PyPI release. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists the differences from 0.2.6, and [RELEASING.md](RELEASING.md#verify-a-release) says how to verify a download.
 
@@ -22,7 +22,7 @@ From 1.0.0 the gate is a standalone Rust binary. Its command, subcommands, flags
 
 <div align="center">
 
-[![tests](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml)<br>
+[![tests](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml)<br>
 [![PyPI](https://img.shields.io/pypi/v/elizabeth-anne-alexander.svg?color=66023C&labelColor=000000&style=flat)](https://pypi.org/project/elizabeth-anne-alexander/)
 [![Rust 1.99+](https://img.shields.io/badge/rust-1.99%2B-66023C?logo=rust&logoColor=E5E4E2&labelColor=000000&style=flat&color=66023C)](rust-toolchain.toml)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-66023C?labelColor=000000&style=flat&color=66023C)](LICENSE)
@@ -33,8 +33,8 @@ From 1.0.0 the gate is a standalone Rust binary. Its command, subcommands, flags
 A **fixed-policy, zero-network ledger-review boundary for AI**, not an AI that operates Xero.
 
 The maintained source is under
-[`packages/elizabeth-anne-alexander`](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/elizabeth-anne-alexander)
-in the Accounting Review Pipeline. The `elizabeth-anne-alexander` command and
+[`packages/elizabeth-anne-alexander`](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/elizabeth-anne-alexander)
+in MonthEndgame. The `elizabeth-anne-alexander` command and
 distribution name remain compatibility identifiers.
 
 Xero Ledger Review Gate consumes synthetic Xero-shaped trial-balance fixtures and produces a bounded, redacted variance-review result alongside separate local review evidence. It deliberately features **no network calls, no cloud telemetry, no LLM API clients and zero accounting-system write operations**.

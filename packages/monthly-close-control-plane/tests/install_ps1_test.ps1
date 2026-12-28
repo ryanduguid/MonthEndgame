@@ -856,7 +856,7 @@ Set-Location -LiteralPath '$($psPwdDir.Replace("'", "''"))'
     Write-Pass "File.Replace failure restores original binary or retains backup through Install-CloseControl finally"
 
     # 18. Hop-by-hop redirect validation and real loopback HTTP redirect tests (S2, S6)
-    $httpsOrigin = [System.Uri]"https://github.com/ryanduguid/accounting-review-pipeline/releases/download/monthly-close-control-plane/v1.6.1/SHA256SUMS"
+    $httpsOrigin = [System.Uri]"https://github.com/ryanduguid/MonthEndgame/releases/download/monthly-close-control-plane/v1.6.1/SHA256SUMS"
     $goodCdn = Resolve-ValidatedRedirectUri -CurrentUri $httpsOrigin -LocationHeader "https://objects.githubusercontent.com/asset?sig=abc" -RequireHttps $true
     Assert-True ($goodCdn.Scheme -ceq "https") "Valid HTTPS CDN redirect should be accepted"
     foreach ($badLoc in @(

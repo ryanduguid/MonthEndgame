@@ -12,7 +12,7 @@ Under section 7(b), you must preserve attribution identifying Ryan Duguid as
 the author of his material retained in a covered work, either in that
 material or in the Appropriate Legal Notices displayed by works containing
 it. The attribution may be reworded to reflect modifications. Ryan Duguid
-asks, but does not require, that it link to https://github.com/ryanduguid/accounting-review-pipeline.
+asks, but does not require, that it link to https://github.com/ryanduguid/MonthEndgame.
 
 The Rust exporter includes the public CA bundle from certifi 2026.11.20 to
 preserve the Python exporter's TLS trust roots. That bundle is licensed under

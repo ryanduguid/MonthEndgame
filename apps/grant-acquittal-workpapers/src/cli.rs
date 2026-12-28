@@ -158,7 +158,7 @@ fn format_rows(rows: &[(Part, Option<&str>)], width: usize) -> String {
 const LICENCE_NOTICE: &str = "\n\
     Copyright 2026 Ryan Duguid. No warranty.\n\
     AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/apps/grant-acquittal-workpapers/LICENSE\n";
+    Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/apps/grant-acquittal-workpapers/LICENSE\n";
 
 fn help(prog: &str, t: &Theme) -> String {
     let width = width();

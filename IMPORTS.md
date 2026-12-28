@@ -9,6 +9,9 @@ authoritative in the source repositories; none is copied here. Those repositorie
 retired in September 2026, so their tags, releases and runs are no longer hosted and
 the links to them below no longer resolve.
 
+This repository was called `accounting-review-pipeline` until December 2026. The records
+below keep the name each source had when it was captured.
+
 ## Path decision (owner decision D1)
 
 The migration plan's path table named `packages/monthly-close-controls`,

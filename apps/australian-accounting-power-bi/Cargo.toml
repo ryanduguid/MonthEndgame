@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.99"
 description = "Offline review workflow, fixture generator and structural checks for Australian Accounting Power BI"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 readme = "README.md"
 publish = false
 

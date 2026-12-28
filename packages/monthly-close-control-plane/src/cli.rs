@@ -1803,7 +1803,7 @@ fn run(command: &str, args: &Arguments) -> i32 {
 const LICENCE_NOTICE: &str = "\n\
     Copyright 2026 Ryan Duguid. No warranty.\n\
     AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/LICENSE\n";
+    Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/LICENSE\n";
 
 #[expect(
     clippy::too_many_lines,

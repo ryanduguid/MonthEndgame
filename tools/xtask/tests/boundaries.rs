@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL-3.0 section 7(b): see NOTICE.
 
-//! Static repository boundary checks for Accounting Review Pipeline.
+//! Static repository boundary checks for MonthEndgame.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;

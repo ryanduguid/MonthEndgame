@@ -9,7 +9,7 @@ ReportDate,Tenant,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebi
 ```
 
 1. `close-control review` in this package, pointed at the co-located gateway's same-financial-year sample pair.
-2. `elizabeth-anne-alexander evaluate` in [Xero Ledger Review Gate](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/elizabeth-anne-alexander), still pointed at **that package's bundled** `samples/` context. Do not pass this package's `examples/` as `--context`.
+2. `elizabeth-anne-alexander evaluate` in [Xero Ledger Review Gate](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/elizabeth-anne-alexander), still pointed at **that package's bundled** `samples/` context. Do not pass this package's `examples/` as `--context`.
 
 From `packages/monthly-close-control-plane`, install and run the driver on Windows or Linux.
 

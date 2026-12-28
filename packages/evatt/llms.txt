@@ -3,7 +3,7 @@
 > Local pseudonymisation of Australian client data in Markdown, so a document can go to an external model without its identifiers. Fails closed; pseudonymised data is still personal information.
 
 ## Package overview
-- **Repository**: https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/evatt
+- **Repository**: https://github.com/ryanduguid/MonthEndgame/tree/main/packages/evatt
 - **Distribution name**: `evatt`
 - **Runtime**: standalone Rust binary; no Python import or installed Python
 - **CLI command**: `evatt`, with the subcommands `redact`, `restore`, `verify`, `disclosure-record`, `disclosure-check` and `hook`

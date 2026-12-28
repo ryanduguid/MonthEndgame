@@ -5,8 +5,8 @@ authors:
     given-names: Ryan
 title: "Xero Ledger Review Gate: Zero-Network Fixed-Policy Ledger-Review Boundary for AI"
 version: 1.0.0
-url: "https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/elizabeth-anne-alexander"
-repository-code: "https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/elizabeth-anne-alexander"
+url: "https://github.com/ryanduguid/MonthEndgame/tree/main/packages/elizabeth-anne-alexander"
+repository-code: "https://github.com/ryanduguid/MonthEndgame/tree/main/packages/elizabeth-anne-alexander"
 license: AGPL-3.0-or-later
 keywords:
   - accounting

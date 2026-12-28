@@ -108,10 +108,10 @@ fn schema_file_is_exactly_the_canonical_header() {
 fn documentation_uses_the_canonical_home_contract_and_active_ci() {
     let readme = Source::adapter("README.md");
     readme.has_all(&[
-        "accounting-review-pipeline/tree/main/adapters/accounting-excel-toolkit",
+        "MonthEndgame/tree/main/adapters/accounting-excel-toolkit",
         "../../contracts/xero-trial-balance-v1/",
         "../../.github/workflows/standard-library-components.yml",
-        "accounting-review-pipeline/tree/main/packages/xero-trial-balance-export",
+        "MonthEndgame/tree/main/packages/xero-trial-balance-export",
     ]);
     readme.lacks("accounting-excel-toolkit/actions/workflows/verify.yml");
 }

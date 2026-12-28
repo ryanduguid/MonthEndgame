@@ -29,7 +29,7 @@ if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction Sile
     $PSNativeCommandUseErrorActionPreference = $false
 }
 
-$script:Repo = "ryanduguid/accounting-review-pipeline"
+$script:Repo = "ryanduguid/MonthEndgame"
 # A signature keeps the repository name of its day, so provenance is matched on the ID.
 $script:RepoId = "1327342413"
 $script:TagPrefix = "monthly-close-control-plane"
