@@ -162,7 +162,7 @@ def setup(root, spec, implementation, args):
             (root / "in.md").read_bytes(), entry_map, destination=DESTINATION, decision_ref=DECISION
         )
         if implementation == "rust":
-            encoded = encoded.replace(b'"tool_version": "0.2.0"', b'"tool_version": "1.0.0"')
+            encoded = encoded.replace(b'"tool_version": "0.2.0"', b'"tool_version": "1.0.1"')
         (root / "out.disclosure.json").write_bytes(encoded)
     argv = spec.get("argv")
     command = spec.get("command", "redact")
@@ -315,7 +315,7 @@ def snapshot(root):
                 data = path.read_bytes()
                 path.chmod(mode)
             if name.endswith(".disclosure.json"):
-                data = data.replace(b'"tool_version": "0.2.0"', b'"tool_version": "1.0.0"')
+                data = data.replace(b'"tool_version": "0.2.0"', b'"tool_version": "1.0.1"')
             result[name] = ["file", data.hex(), path.stat().st_mode & 0o777, path.stat().st_nlink]
         else:
             result[name] = ["directory"]
@@ -334,7 +334,7 @@ def run(root, spec, implementation, args):
         suffix = b'\nCopyright 2026 Ryan Duguid. No warranty.\nAGPL-3.0-or-later with additional terms (see NOTICE).\nLicence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/evatt/LICENSE\n'
         stdout = stdout.removesuffix(suffix).removesuffix(suffix.replace(b"\n", b"\r\n"))
     if implementation == "python" and argv in (["--version"], ["--v"]):
-        stdout = stdout.replace(b"0.2.0", b"evatt 1.0.0")
+        stdout = stdout.replace(b"0.2.0", b"evatt 1.0.1")
     answer = (completed.returncode, stdout.hex(), completed.stderr.hex(), snapshot(root))
     for path in root.rglob("*"):
         if path.is_dir() and not path.is_symlink():
