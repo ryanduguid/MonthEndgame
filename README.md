@@ -203,6 +203,11 @@ review commands preserve the original exact decimal money rules. The Excel adapt
 BI application use their native numeric types, including VBA `Double`, so that Decimal
 guarantee does not cover them.
 
+You may use de-identified client figures in these tools. If you connect one to a cloud
+AI app, its provider receives the inputs and results, so get the client's permission
+first. Never send it tax file numbers. evatt and the ledger review gate set stricter
+limits, given in their own READMEs.
+
 Directory names follow each component's normalised distribution name so that the reviewed
 Release Policy identity gate (directory leaf, `tag-prefix` and distribution name must agree)
 can release one component per namespaced tag. That is why Monthly Close Controls lives at
