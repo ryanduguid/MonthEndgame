@@ -25,3 +25,13 @@ mod faults;
 mod tests;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+const LICENCE_NOTICE: &str = concat!(
+    "\nCopyright 2026 Ryan Duguid. No warranty.\n",
+    "AGPL-3.0-or-later with additional terms (see NOTICE).\n",
+    "Licence: ",
+    env!("CARGO_PKG_REPOSITORY"),
+    "/blob/main/packages/",
+    env!("CARGO_PKG_NAME"),
+    "/LICENSE\n",
+);

@@ -16,14 +16,14 @@
 
 <div align="center">
 
-[![tests](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml)<br>
+[![tests](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml)<br>
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-66023C?labelColor=000000&style=flat)](LICENSE)
 
 </div>
 
 The maintained source is under
-[`packages/monthly-close-control-plane`](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/monthly-close-control-plane)
-in the Accounting Review Pipeline. The `monthly-close-control-plane`
+[`packages/monthly-close-control-plane`](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/monthly-close-control-plane)
+in MonthEndgame. The `monthly-close-control-plane`
 distribution and `close-control` command remain compatibility identifiers.
 
 `close-control` is a standalone Rust binary. Install from this directory with
@@ -60,7 +60,7 @@ Explicit exception queue
 Human review and workpaper acknowledgement
 ```
 
-It accepts the canonical CSV written by [xero-trial-balance-export](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/xero-trial-balance-export) (`xero-trial-balance-export`). Each file must contain exactly one tenant and one report date; current and prior files must name the same tenant, and the prior date must be earlier. It does **not** connect to Xero, store OAuth tokens, write journals, make payments, lodge BAS, lock a period, distribute a client report or claim that a close has been approved.
+It accepts the canonical CSV written by [xero-trial-balance-export](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/xero-trial-balance-export) (`xero-trial-balance-export`). Each file must contain exactly one tenant and one report date; current and prior files must name the same tenant, and the prior date must be earlier. It does **not** connect to Xero, store OAuth tokens, write journals, make payments, lodge BAS, lock a period, distribute a client report or claim that a close has been approved.
 
 ## Quick demo
 
@@ -1116,8 +1116,8 @@ the breaking API removal and compatibility limits.
 
 The next layers remain separate components. This project stays a local review-pack generator; it does not grow a Xero client or a tax-advice engine.
 
-- [Workpaper Review Gate](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/review-ready-gate) - the upstream pack-readiness gate. It answers whether a BAS, month-end or year-end folder is allowed onto the review desk. This tool still answers a later question: what material exceptions exist on these trial balances. Run the gate first.
-- [Xero Ledger Review Gate](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/elizabeth-anne-alexander) - a fixed-policy, synthetic-data review boundary for AI-assisted trial-balance analysis. No OAuth, no mutation tools.
+- [Workpaper Review Gate](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/review-ready-gate) - the upstream pack-readiness gate. It answers whether a BAS, month-end or year-end folder is allowed onto the review desk. This tool still answers a later question: what material exceptions exist on these trial balances. Run the gate first.
+- [Xero Ledger Review Gate](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/elizabeth-anne-alexander) - a fixed-policy, synthetic-data review boundary for AI-assisted trial-balance analysis. No OAuth, no mutation tools.
 - [Tax Radar AU](https://github.com/ryanduguid/PaulGoodman/blob/main/RADAR.md) - a provenance-first monitor that turns source-version metadata into a technical-review queue, now maintained inside the Australian tax legislation corpus.
 
 [examples/close-loop.md](examples/close-loop.md) runs close-control and the co-located gateway on local files: `close-control` reviews the gateway's May/June sample CSVs, then the gateway evaluates its own bundled context.

@@ -305,8 +305,8 @@ fn expected_review_html(python: &[u8], newline: &[u8]) -> Result<Vec<u8>> {
     const END: &[u8] = b"</main></body></html>";
     const NOTICE: &str = concat!(
         "<footer><p>Copyright 2026 Ryan Duguid. No warranty. Licensed under ",
-        "<a href=\"https://github.com/ryanduguid/accounting-review-pipeline/blob/main/apps/australian-accounting-power-bi/LICENSE\">AGPL-3.0-or-later</a> with ",
-        "<a href=\"https://github.com/ryanduguid/accounting-review-pipeline/blob/main/apps/australian-accounting-power-bi/NOTICE\">additional attribution terms</a>.</p></footer>",
+        "<a href=\"https://github.com/ryanduguid/MonthEndgame/blob/main/apps/australian-accounting-power-bi/LICENSE\">AGPL-3.0-or-later</a> with ",
+        "<a href=\"https://github.com/ryanduguid/MonthEndgame/blob/main/apps/australian-accounting-power-bi/NOTICE\">additional attribution terms</a>.</p></footer>",
     );
     let body = python
         .strip_suffix(END)

@@ -11,7 +11,7 @@
 # Run a local scan from the repository root, where the path below resolves:
 # betterleaks git . --config .gitleaks.toml --ignore-file .gitleaksignore
 
-title = "accounting-review-pipeline"
+title = "MonthEndgame"
 
 # Published examples and the Evatt redactor's examples. Evatt redacts these
 # identifiers, so its documents, samples and tests must show them, and its

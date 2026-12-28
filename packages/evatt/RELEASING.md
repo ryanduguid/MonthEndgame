@@ -13,7 +13,7 @@ reason to release, and a release is not authority to disclose any client file.
 evatt has no standalone release history. It was written in this repository, and
 every release it has uses a namespaced tag `evatt/vMAJOR.MINOR.PATCH` published
 from the
-[Accounting Review Pipeline release history](https://github.com/ryanduguid/accounting-review-pipeline/releases).
+[MonthEndgame release history](https://github.com/ryanduguid/MonthEndgame/releases).
 A separate changelog is intentionally not maintained; `RELEASE_NOTES.md` is the
 record.
 
@@ -40,7 +40,7 @@ record.
 4. Rehearse the release from `main` with a dry run:
 
     ```bash
-    gh workflow run release-evatt.yml --repo ryanduguid/accounting-review-pipeline --ref main
+    gh workflow run release-evatt.yml --repo ryanduguid/MonthEndgame --ref main
     ```
 
     Dispatch it only once step 3's checks have passed on `main`'s head. A
@@ -53,7 +53,7 @@ record.
    Administration read access; the workflow token cannot read it:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`.
@@ -150,11 +150,15 @@ it when the tables or dependency are regenerated from a newer Unicode version.
 
 Download an explicit tag and target, never `latest`. The signer digest comes
 from the caller at the tagged commit, so the recipe stays right when the pin
-moves:
+moves.
+
+Releases signed whilst this repository was called `accounting-review-pipeline`
+carry that name, so a check by the new name refuses them. The recipe pins the owner
+and the tagged commit instead, which the rename does not change:
 
 ```bash
 tag=evatt/v1.0.0
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 version="${tag#evatt/v}"
 asset="evatt-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -163,7 +167,7 @@ policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/.github/workflows/release-evatt.yml?ref=$release_commit" \
   | sed -n 's#.*release-policy/\.github/workflows/release-binary\.yml@\([0-9a-f]\{40\}\).*#\1#p')"
 test -n "$policy_sha"
-pins=(--repo "$repo" --source-ref "refs/tags/$tag" --source-digest "$release_commit"
+pins=(--owner ryanduguid --source-ref "refs/tags/$tag" --source-digest "$release_commit"
       --signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml
       --signer-digest "$policy_sha")
 gh release download "$tag" -R "$repo" --pattern SHA256SUMS --pattern "$asset"
@@ -193,7 +197,7 @@ and SBOM attestations, and nothing published to any index.
 
 ```bash
 tag=evatt/v0.2.0
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 version="${tag#evatt/v}"
 wheel="evatt-${version}-py3-none-any.whl"
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -205,12 +209,12 @@ test -n "$policy_sha"
 gh release download "$tag" -R "$repo" --dir "release-$tag"
 cd "release-$tag"
 sha256sum --check SHA256SUMS
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \
   --signer-workflow ryanduguid/release-policy/.github/workflows/release-python.yml \
   --signer-digest "$policy_sha"
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --predicate-type https://spdx.dev/Document/v2.3 \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \

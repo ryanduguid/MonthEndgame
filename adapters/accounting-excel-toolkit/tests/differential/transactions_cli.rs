@@ -41,7 +41,7 @@ fn check<A: AsRef<OsStr> + Debug>(
         let licence = "\n\
     Copyright 2026 Ryan Duguid. No warranty.\n\
     AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/adapters/accounting-excel-toolkit/LICENSE\n";
+    Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/adapters/accounting-excel-toolkit/LICENSE\n";
         let licence = if cfg!(windows) {
             licence.replace('\n', "\r\n")
         } else {

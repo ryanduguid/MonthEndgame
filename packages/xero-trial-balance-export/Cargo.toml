@@ -6,7 +6,7 @@ rust-version = "1.99"
 publish = ["crates-io"]
 description = "Read-only Xero trial-balance export with exact balance controls"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 homepage = "https://duguid.com.au/tools/xero-trial-balance/"
 
 [dependencies]

@@ -1,6 +1,6 @@
 # Run the joined accounting examples
 
-Use current Git checkouts of Accounting Review Pipeline, au-fpa-pack and australian-accounting; the grant workpapers live in this repository at `apps/grant-acquittal-workpapers/`. Install Python 3.14 or later, Git, uv and Rust. The Rust `utility_workflows` example runs Python companions through uv and builds the close command, the grant command and the native WIP example through Cargo. Initial setup may download public dependencies. The calculations use local fabricated inputs.
+Use current Git checkouts of MonthEndgame, au-fpa-pack and australian-accounting; the grant workpapers live in this repository at `apps/grant-acquittal-workpapers/`. Install Python 3.14 or later, Git, uv and Rust. The Rust `utility_workflows` example runs Python companions through uv and builds the close command, the grant command and the native WIP example through Cargo. Initial setup may download public dependencies. The calculations use local fabricated inputs.
 
 The joined examples are available on all three repositories' `main` branches.
 The driver refuses a WIP checkout without its job-to-cash example
@@ -44,7 +44,7 @@ component-lock compatibility.
 From a directory containing those 3 checkout folders:
 
 ```powershell
-cargo run --locked --manifest-path accounting-review-pipeline/packages/monthly-close-control-plane/Cargo.toml --example utility_workflows -- --fpa au-fpa-pack --accounting australian-accounting --grants accounting-review-pipeline/apps/grant-acquittal-workpapers --output ../utility-results --environment-root ../utility-environments
+cargo run --locked --manifest-path MonthEndgame/packages/monthly-close-control-plane/Cargo.toml --example utility_workflows -- --fpa au-fpa-pack --accounting australian-accounting --grants MonthEndgame/apps/grant-acquittal-workpapers --output ../utility-results --environment-root ../utility-environments
 ```
 
 If you previously ran `examples/utility_workflows.py`, use the Cargo command above and keep your arguments after `--`. When replaying an older pipeline revision without the Rust example, setup runs the Python driver from that revision.

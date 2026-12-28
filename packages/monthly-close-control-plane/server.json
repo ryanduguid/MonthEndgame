@@ -3,9 +3,9 @@
   "name": "io.github.ryanduguid/monthly-close-control-plane",
   "title": "Monthly Close Controls",
   "description": "Read-only close review over local files: verified packs and BAS, payroll, statement and rule checks.",
-  "websiteUrl": "https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/docs/mcp-server.md",
+  "websiteUrl": "https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/docs/mcp-server.md",
   "repository": {
-    "url": "https://github.com/ryanduguid/accounting-review-pipeline",
+    "url": "https://github.com/ryanduguid/MonthEndgame",
     "source": "github",
     "subfolder": "packages/monthly-close-control-plane"
   },

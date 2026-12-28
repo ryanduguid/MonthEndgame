@@ -32,7 +32,7 @@ Released executables for Linux, macOS and Windows (x86_64 and arm64) ship on
 
 <div align="center">
 
-[![tests](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml)<br>
+[![tests](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml)<br>
 [![Rust stable](https://img.shields.io/badge/rust-stable-66023C?logo=rust&labelColor=000000&style=flat&logoColor=E5E4E2)](https://www.rust-lang.org/)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-66023C?labelColor=000000&style=flat)](LICENSE)
 
@@ -41,8 +41,8 @@ Released executables for Linux, macOS and Windows (x86_64 and arm64) ship on
 [Browser evaluation](https://duguid.com.au/evaluate/manager-review-gate/) · [Reproduce locally](evaluation/manager_review_gate/README.md) · [Quick demo](#quick-demo) · [Release notes](RELEASE_NOTES.md)
 
 The maintained source is under
-[`packages/review-ready-gate`](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/review-ready-gate)
-in the Accounting Review Pipeline. The `review-ready` command retains the 5
+[`packages/review-ready-gate`](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/review-ready-gate)
+in MonthEndgame. The `review-ready` command retains the 5
 commands, flags, readiness statuses and payload formats of the Python baseline.
 
 A local, **review-first readiness gate** for Australian public-practice packs. You point it at a folder of workpapers from a junior, an offshore team or an AI agent. It tells you whether that folder is allowed to enter manager review. It is a local review aid, not an approval system.
@@ -72,7 +72,7 @@ Manager review (judgement, risk, client impact)
 Monthly Close Controls / payday-super-checker / other engines
 ```
 
-[Monthly Close Controls](https://github.com/ryanduguid/accounting-review-pipeline) answers 'what material exceptions exist on these trial balances?'. This tool answers a prior question: **'is the pack even allowed onto the review desk?'** A file can have material variances and still be READY, because the preparer states that they are explained; the gate does not test that statement. A file with a missing GST control export is NOT_READY even if the numbers look tidy.
+[Monthly Close Controls](https://github.com/ryanduguid/MonthEndgame) answers 'what material exceptions exist on these trial balances?'. This tool answers a prior question: **'is the pack even allowed onto the review desk?'** A file can have material variances and still be READY, because the preparer states that they are explained; the gate does not test that statement. A file with a missing GST control export is NOT_READY even if the numbers look tidy.
 
 It does **not** connect to Xero, store OAuth tokens, write journals, lodge BAS, lock a period, call an LLM or claim that a file is correct. A `READY` result means no configured gate tripped on the files that were present; a human still decides.
 
@@ -290,7 +290,7 @@ ItemID,Severity,Owner,DueDate,Status,Description,Resolution
 
 ### Trial balance
 
-The 10-column canonical CSV from [xero-trial-balance-export](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/xero-trial-balance-export):
+The 10-column canonical CSV from [xero-trial-balance-export](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/xero-trial-balance-export):
 
 ```text
 ReportDate,Tenant,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebit,YTDCredit
@@ -476,8 +476,8 @@ numbered document label that contradicts its filename also prevents comparison.
 
 ## Related
 
-- [Monthly Close Controls](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/monthly-close-control-plane) - exception pack once a trial balance is allowed onto the review desk
-- [Xero Ledger Review Gate](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/elizabeth-anne-alexander) - zero-network variance boundary for AI-assisted TB review
+- [Monthly Close Controls](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/monthly-close-control-plane) - exception pack once a trial balance is allowed onto the review desk
+- [Xero Ledger Review Gate](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/elizabeth-anne-alexander) - zero-network variance boundary for AI-assisted TB review
 - [australian-accounting-skills](https://github.com/ryanduguid/australian-accounting-skills) - `workpaper-tie-out` and `bas-preparation` workflows this gate enforces mechanically
 - [DrDebits](https://github.com/ryanduguid/DrDebits) - APES 110 / TPB guardrails for any LLM sitting *after* a READY pack
 

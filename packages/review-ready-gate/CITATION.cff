@@ -6,6 +6,6 @@ version: 1.5.0
 authors:
   - family-names: "Duguid"
     given-names: "Ryan"
-repository-code: "https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/review-ready-gate"
+repository-code: "https://github.com/ryanduguid/MonthEndgame/tree/main/packages/review-ready-gate"
 url: "https://duguid.com.au/tools/workpaper-review-gate/"
 license: AGPL-3.0-or-later

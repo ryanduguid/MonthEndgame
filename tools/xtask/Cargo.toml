@@ -6,7 +6,7 @@ rust-version = "1.99"
 publish = false
 description = "Repository CI helpers: path selection and the exporter's CA bundle check"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 
 # Path selection needs only the standard library, so the selection jobs build
 # nothing else; the weekly CA bundle check enables the feature.

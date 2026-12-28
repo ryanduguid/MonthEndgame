@@ -4,7 +4,7 @@
 
 <div align="center">
 
-[![Verify](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml)<br>
+[![Verify](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml)<br>
 [![crates.io](https://img.shields.io/crates/v/xero-trial-balance-export.svg?color=66023C&labelColor=000000&style=flat)](https://crates.io/crates/xero-trial-balance-export)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-66023C?labelColor=000000&style=flat)](LICENSE)
 [![Rust 1.99](https://img.shields.io/badge/Rust-1.99-66023C?logo=rust&logoColor=E5E4E2&labelColor=000000&style=flat)](https://www.rust-lang.org/tools/install)
@@ -17,16 +17,16 @@ Export a validated Xero trial balance to CSV for Power BI and Excel. Version 1.0
 cargo install --locked --path .
 ```
 
-The Python import API is removed. From 1.0.0, releases are native archives for Linux, macOS and Windows on [GitHub Releases](https://github.com/ryanduguid/accounting-review-pipeline/releases), tagged `xero-trial-balance-export/v<version>`; verify one as [RELEASING.md](RELEASING.md#verify-a-release) describes. [crates.io](https://crates.io/crates/xero-trial-balance-export) also lists the native versions uploaded there by hand after their GitHub release, from 1.0.0; `cargo install --locked xero-trial-balance-export --version <version>` builds and installs both commands from a listed version. PyPI holds only the earlier Python versions, up to 0.1.15. See [release notes](RELEASE_NOTES.md) for migration details.
+The Python import API is removed. From 1.0.0, releases are native archives for Linux, macOS and Windows on [GitHub Releases](https://github.com/ryanduguid/MonthEndgame/releases), tagged `xero-trial-balance-export/v<version>`; verify one as [RELEASING.md](RELEASING.md#verify-a-release) describes. [crates.io](https://crates.io/crates/xero-trial-balance-export) also lists the native versions uploaded there by hand after their GitHub release, from 1.0.0; `cargo install --locked xero-trial-balance-export --version <version>` builds and installs both commands from a listed version. PyPI holds only the earlier Python versions, up to 0.1.15. See [release notes](RELEASE_NOTES.md) for migration details.
 
-The maintained source is under `packages/xero-trial-balance-export` in the
-Accounting Review Pipeline. The `xero-trial-balance-export` distribution,
+The maintained source is under `packages/xero-trial-balance-export` in
+MonthEndgame. The `xero-trial-balance-export` distribution,
 `export-tb` command, `xero-tb-auth` command and
 `xero-trial-balance-export-token-cache` cache format remain compatibility
 identifiers.
 
 For citation metadata, see [`CITATION.cff`](CITATION.cff), which describes the
-[`xero-trial-balance-export/v1.0.3` release](https://github.com/ryanduguid/accounting-review-pipeline/releases/tag/xero-trial-balance-export%2Fv1.0.3).
+[`xero-trial-balance-export/v1.0.3` release](https://github.com/ryanduguid/MonthEndgame/releases/tag/xero-trial-balance-export%2Fv1.0.3).
 The API path is read-only and cannot write to the ledger; see
 [Scope and disclaimer](#scope-and-disclaimer) and the fabricated
 [`samples/sample-output.csv`](samples/sample-output.csv) output.
@@ -215,7 +215,7 @@ name leaves no usable characters, the suffix forms the whole tenant segment.
 
 ## Related
 
-[`accounting-excel-toolkit`](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/adapters/accounting-excel-toolkit): Power Query parsers for the manual-export path, when API access isn't on the table.
+[`accounting-excel-toolkit`](https://github.com/ryanduguid/MonthEndgame/tree/main/adapters/accounting-excel-toolkit): Power Query parsers for the manual-export path, when API access isn't on the table.
 
 ## Author
 

@@ -331,7 +331,7 @@ def run(root, spec, implementation, args):
     )
     stdout = completed.stdout
     if implementation == "rust":
-        suffix = b'\nCopyright 2026 Ryan Duguid. No warranty.\nAGPL-3.0-or-later with additional terms (see NOTICE).\nLicence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/evatt/LICENSE\n'
+        suffix = b'\nCopyright 2026 Ryan Duguid. No warranty.\nAGPL-3.0-or-later with additional terms (see NOTICE).\nLicence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/evatt/LICENSE\n'
         stdout = stdout.removesuffix(suffix).removesuffix(suffix.replace(b"\n", b"\r\n"))
     if implementation == "python" and argv in (["--version"], ["--v"]):
         stdout = stdout.replace(b"0.2.0", b"evatt 1.0.0")

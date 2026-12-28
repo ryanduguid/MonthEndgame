@@ -3931,8 +3931,8 @@ fn assert_legacy_equity_verification(corpus: &Corpus, responses: &[Json]) -> Res
 fn expected_reconciliation_html(value: &Json) -> Result<Json> {
     const NOTICE: &str = concat!(
         "<footer><p>Copyright 2026 Ryan Duguid. No warranty. Licensed under ",
-        "<a href=\"https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/LICENSE\">AGPL-3.0-or-later</a> with ",
-        "<a href=\"https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/NOTICE\">additional attribution terms</a>.</p></footer>\n",
+        "<a href=\"https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/LICENSE\">AGPL-3.0-or-later</a> with ",
+        "<a href=\"https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/NOTICE\">additional attribution terms</a>.</p></footer>\n",
     );
     let html = value
         .as_pystr()
@@ -4132,7 +4132,7 @@ fn with_licence_notices(request: &Json, expected: &Json) -> Result<Option<Json>>
     const CLI_NOTICE: &str = concat!(
         "\nCopyright 2026 Ryan Duguid. No warranty.\n",
         "AGPL-3.0-or-later with additional terms (see NOTICE).\n",
-        "Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/LICENSE\n",
+        "Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/LICENSE\n",
     );
     let operation = request.at("op");
     let Some(result) = expected

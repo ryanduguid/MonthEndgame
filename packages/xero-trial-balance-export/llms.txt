@@ -3,7 +3,7 @@
 > Read-only native Rust CLI that exports Xero trial balances through OAuth 2.0 into validated CSV files, writing nothing unless movement and year-to-date totals both balance. The only component in the pipeline that touches the network or credentials.
 
 ## Package overview
-- **Repository**: https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/xero-trial-balance-export
+- **Repository**: https://github.com/ryanduguid/MonthEndgame/tree/main/packages/xero-trial-balance-export
 - **Distribution name**: `xero-trial-balance-export`
 - **CLI commands**: `export-tb`, `xero-tb-auth`
 - **Domain**: Read-only native Rust CLI for exporting Xero trial balances via OAuth 2.0 into structured, validated CSV files for Power BI, Excel, and pandas.
@@ -19,4 +19,4 @@
 1. **Balance gate integrity**: Never writes a CSV file unless the current-month Debit/Credit totals and the year-to-date YTDDebit/YTDCredit totals each balance and all required report columns are present.
 
 ## Offline evaluation
-- [`evaluation/xero_tb_integrity`](https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/xero-trial-balance-export/evaluation/xero_tb_integrity/README.md): Fabricated local fixtures that reproduce the movement and YTD balance gate without OAuth, credentials or network access.
+- [`evaluation/xero_tb_integrity`](https://github.com/ryanduguid/MonthEndgame/blob/main/packages/xero-trial-balance-export/evaluation/xero_tb_integrity/README.md): Fabricated local fixtures that reproduce the movement and YTD balance gate without OAuth, credentials or network access.
