@@ -241,7 +241,7 @@ fn fixture_output(run: &Path, output: &Path) -> Result<()> {
 const LICENCE_NOTICE: &str = "\n\
     Copyright 2026 Ryan Duguid. No warranty.\n\
     AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/apps/australian-accounting-power-bi/LICENSE\n";
+    Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/apps/australian-accounting-power-bi/LICENSE\n";
 
 pub fn entry(args: Vec<OsString>, stdout: &mut dyn Write, stderr: &mut dyn Write) -> u8 {
     let result = if args

@@ -806,7 +806,7 @@ fn registry_listing_has_exactly_the_keys_it_publishes() {
     assert_eq!(server["name"], "io.github.ryanduguid/monthly-close-control-plane");
     assert_eq!(
         server["repository"]["url"],
-        "https://github.com/ryanduguid/accounting-review-pipeline"
+        "https://github.com/ryanduguid/MonthEndgame"
     );
     // publish-mcp.yml adds the package, because the bundle's digest exists only after the release.
     assert!(server.get("packages").is_none(), "packages");

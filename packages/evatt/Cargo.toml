@@ -6,7 +6,7 @@ publish = false
 rust-version = "1.99"
 description = "Local pseudonymisation of Australian client data in markdown"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 readme = "README.md"
 
 [dependencies]

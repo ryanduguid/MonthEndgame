@@ -26,7 +26,7 @@ needed only to run its frozen 0.2.0 oracle. Follow `AGENTS.md` for that comparis
 the all-command binary smoke and the RustSec dependency check. Production needs
 no Python interpreter. The retained cross-repository utility helpers and their
 tests use the root development environment. Run joined conformance and workflow
-checks from a full `accounting-review-pipeline` checkout.
+checks from a full `MonthEndgame` checkout.
 
 ## Pull requests
 

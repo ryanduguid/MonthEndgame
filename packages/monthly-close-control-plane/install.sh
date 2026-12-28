@@ -12,7 +12,7 @@
 set -eu
 
 DEFAULT_VERSION="2.1.0"
-REPO="ryanduguid/accounting-review-pipeline"
+REPO="ryanduguid/MonthEndgame"
 # A signature keeps the repository name of its day, so provenance is matched on the ID.
 REPO_ID="1327342413"
 TAG_PREFIX="monthly-close-control-plane"

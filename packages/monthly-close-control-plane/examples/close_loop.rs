@@ -70,7 +70,7 @@ fn review(monthly: &Path, gateway: &Path) -> Result<(), String> {
     let prior = samples.join("sample-tb-2026-05-31.csv");
     if !current.exists() || !prior.exists() {
         return Err(format!(
-            "Cannot find the gateway same-FY sample TBs:\n  {}\n  {}\nUse the Accounting Review Pipeline checkout with packages/elizabeth-anne-alexander, or set {ROOT_ENV} to a separate checkout.\nDo not substitute examples/current_trial_balance.csv and examples/prior_trial_balance.csv: that Varrock June/July pair crosses the 1 July financial-year reset and cannot feed the gateway.",
+            "Cannot find the gateway same-FY sample TBs:\n  {}\n  {}\nUse a MonthEndgame checkout with packages/elizabeth-anne-alexander, or set {ROOT_ENV} to a separate checkout.\nDo not substitute examples/current_trial_balance.csv and examples/prior_trial_balance.csv: that Varrock June/July pair crosses the 1 July financial-year reset and cannot feed the gateway.",
             current.display(),
             prior.display()
         ));

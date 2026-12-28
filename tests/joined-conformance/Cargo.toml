@@ -6,7 +6,7 @@ rust-version = "1.99"
 publish = false
 description = "Joined conformance checks for the independently released review commands"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 
 # Test-only: each command's conformance probe, linked in process.
 [dev-dependencies]

@@ -14,7 +14,7 @@ then answer questions from that pack alone.
   names. Start no server, call no network service, open no Xero connection and
   upload nothing. If `close-control` is missing, stop and give the user the
   pinned install steps below (or point them to the Install section of the
-  Accounting Review Pipeline README); do not download or build it yourself.
+  MonthEndgame README); do not download or build it yourself.
 - Read-only. Never edit, move, rename or delete an input file or a pack file.
   Write nothing except the pack, into the output directory the user approves.
 - Never approve or sign off a close, post a journal, make a payment, lodge a
@@ -29,7 +29,7 @@ then answer questions from that pack alone.
 ## Installing close-control (for the user)
 
 If `close-control` is not on PATH, tell the user to run the verified user-local
-installer from a checkout of `ryanduguid/accounting-review-pipeline` after
+installer from a checkout of `ryanduguid/MonthEndgame` after
 inspecting it (it downloads and verifies the pinned
 `monthly-close-control-plane/v2.1.0` release archive):
 

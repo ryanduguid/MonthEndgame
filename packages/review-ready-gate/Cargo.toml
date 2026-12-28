@@ -6,7 +6,7 @@ rust-version = "1.99"
 publish = ["crates-io"]
 description = "Offline workpaper completeness and tie-out controls"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 
 [dependencies]
 num-bigint = "0.5.1"

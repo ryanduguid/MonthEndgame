@@ -39,7 +39,7 @@ state in a readiness pack.
 [Native port coverage](tests/PORT_COVERAGE.md) maps the retired Python test
 families to native tests and records the limit of that mapping.
 
-Run the root joined conformance tests from a full `accounting-review-pipeline`
+Run the root joined conformance tests from a full `MonthEndgame`
 checkout. They read `contracts/xero-trial-balance-v1/` and compare Monthly Close
 Controls with the Rust probe. The native crate's tests use its own fabricated
 examples and evaluation fixtures.

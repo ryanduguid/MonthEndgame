@@ -82,10 +82,10 @@ fn model_import_boundary_uses_the_pinned_data_only_shape() {
 fn documentation_uses_the_canonical_home_contract_and_active_ci() {
     let readme = read(&app().join("README.md"));
     for expected in [
-        "accounting-review-pipeline/tree/main/apps/australian-accounting-power-bi",
+        "MonthEndgame/tree/main/apps/australian-accounting-power-bi",
         "../../contracts/xero-trial-balance-v1/",
         "../../.github/workflows/standard-library-components.yml",
-        "accounting-review-pipeline/tree/main/packages/xero-trial-balance-export",
+        "MonthEndgame/tree/main/packages/xero-trial-balance-export",
     ] {
         assert!(readme.contains(expected), "{expected}");
     }

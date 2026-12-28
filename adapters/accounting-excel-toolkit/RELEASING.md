@@ -1,6 +1,6 @@
 # Releasing
 
-Use [Accounting Review Pipeline releases](https://github.com/ryanduguid/accounting-review-pipeline/releases) for new component releases. The standalone `accounting-excel-toolkit` repository, which was retired in September 2026, held the earlier releases, including the immutable rollback release `v0.1.5`; they are no longer hosted, so a rollback now needs a new release from this repository.
+Use [MonthEndgame releases](https://github.com/ryanduguid/MonthEndgame/releases) for new component releases. The standalone `accounting-excel-toolkit` repository, which was retired in September 2026, held the earlier releases, including the immutable rollback release `v0.1.5`; they are no longer hosted, so a rollback now needs a new release from this repository.
 
 The active caller is the root [release-accounting-excel-toolkit.yml](../../.github/workflows/release-accounting-excel-toolkit.yml). It selects only `adapters/accounting-excel-toolkit/` through a namespaced `accounting-excel-toolkit/v*` tag.
 
@@ -13,7 +13,7 @@ Before tagging:
 3. From an operator session authenticated with repository Administration read access, run:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`. The Actions `GITHUB_TOKEN` cannot be granted repository Administration read access, so the tag workflow cannot perform this preflight itself.
@@ -47,7 +47,7 @@ source and signer identity:
 ```bash
 set -euo pipefail
 tag=accounting-excel-toolkit/v1.1.0
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
 test -n "$release_commit"
 policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
@@ -62,14 +62,14 @@ for file in *; do
   # From Release Policy a601f1d the release also carries the signed provenance
   # bundle, <stem>-<version>.intoto.jsonl, which holds the attestation itself.
   case "$file" in *.intoto.jsonl) continue ;; esac
-  gh attestation verify "$file" -R "$repo" \
+  gh attestation verify "$file" --owner ryanduguid \
     --source-digest "$release_commit" \
     --source-ref "refs/tags/$tag" \
     --signer-workflow ryanduguid/release-policy/.github/workflows/publish-archives.yml \
     --signer-digest "$policy_sha"
 done
 for archive in "accounting-excel-toolkit-${tag##*/v}.zip" "accounting-excel-toolkit-${tag##*/v}.tar.gz"; do
-  gh attestation verify "$archive" -R "$repo" \
+  gh attestation verify "$archive" --owner ryanduguid \
     --predicate-type https://spdx.dev/Document/v2.3 \
     --source-digest "$release_commit" \
     --source-ref "refs/tags/$tag" \
@@ -77,6 +77,10 @@ for archive in "accounting-excel-toolkit-${tag##*/v}.zip" "accounting-excel-tool
     --signer-digest "$policy_sha"
 done
 ```
+
+Releases signed whilst this repository was called `accounting-review-pipeline`
+carry that name, so a check by the new name refuses them. The recipe pins the owner
+and the tagged commit instead, which the rename does not change.
 
 Releases cut before the policy pin last moved verify against the
 `--signer-digest` that the active caller carried at the tagged commit, not the one

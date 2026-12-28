@@ -69,7 +69,7 @@ jobs:
         id: verify
         env:
           EXPECTED_SERVER_NAME: io.github.ryanduguid/monthly-close-control-plane
-          EXPECTED_REPO_URL: https://github.com/ryanduguid/accounting-review-pipeline
+          EXPECTED_REPO_URL: https://github.com/ryanduguid/MonthEndgame
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail

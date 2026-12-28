@@ -181,7 +181,7 @@ pub fn collect_targets(arguments: &[OsString], directory: &Path) -> Result<Vec<P
 const LICENCE_NOTICE: &str = "\n\
     Copyright 2026 Ryan Duguid. No warranty.\n\
     AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/adapters/accounting-excel-toolkit/LICENSE\n";
+    Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/adapters/accounting-excel-toolkit/LICENSE\n";
 
 pub fn run(
     arguments: &[OsString],
