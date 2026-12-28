@@ -104,6 +104,7 @@ class FakeGh {
         if (!string.IsNullOrEmpty(failSubstr) && joined.IndexOf(failSubstr, StringComparison.Ordinal) >= 0) {
             return 1;
         }
+        Console.WriteLine(Environment.GetEnvironmentVariable("FAKE_GH_REPO_ID") ?? "1327342413");
         var codeStr = Environment.GetEnvironmentVariable("FAKE_GH_EXIT");
         int code = 0;
         if (!string.IsNullOrEmpty(codeStr)) { int.TryParse(codeStr, out code); }
@@ -625,6 +626,7 @@ try {
     Assert-Substring -Text $ghLog -Expected "--signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml" -Context "attestation-workflow"
     Assert-Substring -Text $ghLog -Expected "--source-digest $srcSha" -Context "attestation-source"
     Assert-Substring -Text $ghLog -Expected "--signer-digest $sigSha" -Context "attestation-signer"
+    Assert-Substring -Text $ghLog -Expected "--owner ryanduguid --source-ref" -Context "attestation-owner"
 
     $extraEnv["FAKE_GH_EXIT"] = "1"
     $res = Invoke-InstallerProcess -InstallerArgs @(
@@ -651,6 +653,17 @@ try {
     Assert-True ($res.ExitCode -ne 0) "Attestation archive-only failure unexpectedly succeeded"
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $caseDir "bin-fail-archive\close-control.exe"))) "Attestation archive-only failure installed binary"
     Assert-TempDirClean -TempDir $tmpDir -Context "attestation-fail-archive"
+
+    # A valid signature from another repository of the same owner -> must install nothing
+    $res = Invoke-InstallerProcess -InstallerArgs @(
+        "-InstallDir", (Join-Path $caseDir "bin-other-repo"),
+        "-ReleaseBaseUrl", (ConvertTo-FileUri $relDir),
+        "-VerifyAttestation"
+    ) -IsolatedTempDir $tmpDir -ExtraEnv @{ PATH = "$shimDir;$env:PATH"; FAKE_GH_REPO_ID = "1" }
+    Assert-True ($res.ExitCode -ne 0) "Attestation from another repository unexpectedly succeeded"
+    Assert-Substring -Text $res.Output -Expected "names another repository" -Context "attestation-other-repo"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $caseDir "bin-other-repo\close-control.exe"))) "Attestation from another repository installed binary"
+    Assert-TempDirClean -TempDir $tmpDir -Context "attestation-other-repo"
 
     # -VerifyAttestation with gh absent from PATH fails closed
     $noGhPath = (($env:PATH -split ';') | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ "gh.exe")) }) -join ';'

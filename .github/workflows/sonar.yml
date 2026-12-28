@@ -17,7 +17,7 @@ permissions: {}
 
 jobs:
   coverage:
-    if: github.repository == 'ryanduguid/accounting-review-pipeline' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1327342413' && github.ref == 'refs/heads/main'
     permissions:
       actions: read
       contents: read
