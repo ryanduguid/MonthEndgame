@@ -1,6 +1,6 @@
 [package]
 name = "monthly-close-control-plane"
-version = "2.0.0"
+version = "2.2.0"
 edition = "2024"
 rust-version = "1.99"
 publish = ["crates-io"]
@@ -8,7 +8,7 @@ exclude = ["/AGENTS.md", "/CLAUDE.md"]
 autoexamples = false
 description = "Offline monthly close controls and verified review evidence"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 homepage = "https://duguid.com.au/tools/monthly-close-controls/"
 
 [dependencies]

@@ -36,7 +36,7 @@ tag only with the owner's explicit approval for that release.
 4. Rehearse the release from `main` with a dry run:
 
     ```bash
-    gh workflow run release-review-ready-gate.yml --repo ryanduguid/accounting-review-pipeline --ref main
+    gh workflow run release-review-ready-gate.yml --repo ryanduguid/MonthEndgame --ref main
     ```
 
     Dispatch it only once step 3's checks have passed on `main`'s head. A
@@ -49,7 +49,7 @@ tag only with the owner's explicit approval for that release.
    Administration read access; the workflow token cannot read it:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`.
@@ -57,8 +57,8 @@ tag only with the owner's explicit approval for that release.
 
     ```bash
     git fetch origin main
-    git tag -a review-ready-gate/v1.4.2 -m "review-ready-gate/v1.4.2" origin/main
-    git push origin review-ready-gate/v1.4.2
+    git tag -s review-ready-gate/v1.5.1 -m "review-ready-gate/v1.5.1" origin/main
+    git push origin review-ready-gate/v1.5.1
     ```
 
 The workflow runs `cargo test --locked` and builds `review-ready` with
@@ -140,7 +140,7 @@ cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" data/Rust-CO
 
 If the job reports another musl version, replace the text after the musl
 heading in `about.hbs` with that release's `COPYRIGHT` from
-<https://musl.libc.org/releases/>, update the version in the heading and the
+<https://musl.libc.org/releases.html>, update the version in the heading and the
 version in `NOTICE`, then regenerate `THIRD-PARTY-LICENSES.txt`.
 `Python-LICENSE.txt` is CPython's licence, for the code that `NOTICE` names as
 ported from or adapting CPython.
@@ -151,11 +151,15 @@ version.
 ## Verify a release
 
 Download an explicit tag and target, never `latest`. The signer digest comes
-from the caller at the tagged commit, so the recipe stays right when the pin moves:
+from the caller at the tagged commit, so the recipe stays right when the pin moves.
+
+Releases signed whilst this repository was called `accounting-review-pipeline`
+carry that name, so a check by the new name refuses them. The recipe pins the owner
+and the tagged commit instead, which the rename does not change:
 
 ```bash
-tag=review-ready-gate/v1.4.2
-repo=ryanduguid/accounting-review-pipeline
+tag=review-ready-gate/v1.5.1
+repo=ryanduguid/MonthEndgame
 version="${tag#review-ready-gate/v}"
 asset="review-ready-gate-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -164,7 +168,7 @@ policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/.github/workflows/release-review-ready-gate.yml?ref=$release_commit" \
   | sed -n 's#.*release-policy/\.github/workflows/release-binary\.yml@\([0-9a-f]\{40\}\).*#\1#p')"
 test -n "$policy_sha"
-pins=(--repo "$repo" --source-ref "refs/tags/$tag" --source-digest "$release_commit"
+pins=(--owner ryanduguid --source-ref "refs/tags/$tag" --source-digest "$release_commit"
       --signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml
       --signer-digest "$policy_sha")
 gh release download "$tag" -R "$repo" --pattern SHA256SUMS --pattern "$asset"
@@ -196,6 +200,6 @@ Version 1.0.0 replaced the Python distribution with the `review-ready` Rust
 binary. The Python tags, PyPI artefacts and release history remain historical
 records. Do not move or reuse them. Standalone releases through `v0.1.1` came
 from the retired `workpaper-review-gate` repository; namespaced Python releases
-came from Accounting Review Pipeline. The protected `v0.1.0` tag failed before
+came from MonthEndgame. The protected `v0.1.0` tag failed before
 publication and must not be reused. Once published, the native 1.0.0 release
 supersedes 0.3.0, the last Python release on PyPI; 1.4.2 is the last release there.

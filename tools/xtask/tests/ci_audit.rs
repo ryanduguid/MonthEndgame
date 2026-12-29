@@ -3,8 +3,6 @@
 // Additional terms under AGPL-3.0 section 7(b): see NOTICE.
 
 //! Exercise `ci.yml`'s `dependency-audit` shell steps against disposable tracked trees.
-//!
-//! Replaces `tests/test_ci_audit.py`.
 
 use std::env;
 use std::fs;
@@ -301,4 +299,181 @@ fn one_failed_deny_check_fails_job_and_keeps_checking_other_locks() {
     assert!(!output.status.success(), "expected cargo-deny failure");
     let expected: Vec<String> = locks.into_iter().map(str::to_owned).collect();
     assert_eq!(sorted(read_nul_log(&log)), sorted(expected));
+}
+
+/// `gh` for the bundle step: `release view` finds a draft, the REST endpoint only a published
+/// release, and a release turns immutable on the second read after its creation.
+const FAKE_GH: &str = r##"#!/usr/bin/env bash
+echo "$1 $2" >> calls
+release() {
+  printf '{"draft":false,"prerelease":false,"immutable":%s,"assets":[{"name":"%s","digest":"sha256:%s"}]}' "$1" "$BUNDLE" "$SHA256"
+}
+case "$1 $2" in
+  "api "*)
+    if [[ "$CASE" == fault ]]; then echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi
+    if [[ -f published ]]; then release true
+    elif [[ -f created ]]; then mv created published; release false
+    else echo '{"message":"Not Found"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi ;;
+  "release view") [[ "$CASE" == draft || -f published ]] ;;
+  "release download") printf 'bundle' > "$BUNDLE" ;;
+  "attestation verify")
+    shift 2
+    seen=0; wf=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --signer-digest)
+          [ "$#" -ge 2 ] && [ "$2" = "$SIGNER_DIGEST" ] || exit 1
+          seen=$((seen + 1)); shift 2 ;;
+        --signer-digest=*)
+          [ "${1#--signer-digest=}" = "$SIGNER_DIGEST" ] || exit 1
+          seen=$((seen + 1)); shift ;;
+        --signer-workflow) wf=$((wf + 1)); shift 2 ;;
+        --signer-workflow=*) wf=$((wf + 1)); shift ;;
+        *) shift ;;
+      esac
+    done
+    [[ "$SIGNER_DIGEST" =~ ^[0-9a-f]{40}$ && "$seen" -eq 1 && "$wf" -eq 1 ]] || exit 1 ;;
+  "release create") touch created ;;
+  *) exit 9 ;;
+esac
+"##;
+
+fn bundle_script() -> String {
+    let text = read(&root().join(".github/workflows/publish-mcp.yml"));
+    let step = Regex::new(
+        r"(?m)^      - name: Copy the bundle to its own release, once\n(?:        .*\n)*?        run: \|\n((?:          .*\n)*)",
+    )
+    .expect("re")
+    .captures(&text)
+    .expect("bundle step");
+    dedent(&step[1])
+}
+
+#[test]
+fn bundle_release_is_created_only_when_none_is_published() {
+    let script = bundle_script();
+    for (case, succeeds, creates) in [
+        ("none", true, true),
+        ("draft", true, true),
+        ("published", true, false),
+        ("fault", false, false),
+    ] {
+        let temp = TempDir::new("xtask-mcp-bundle");
+        let bin_dir = temp.path().join("bin");
+        fs::create_dir_all(&bin_dir).expect("bin dir");
+        for (name, body) in [("gh", FAKE_GH), ("sleep", "#!/usr/bin/env bash\n")] {
+            fs::write(bin_dir.join(name), body).expect("write fake");
+            make_executable(&bin_dir.join(name));
+        }
+        if case == "published" {
+            fs::write(temp.path().join("published"), "").expect("published");
+        }
+        let output = Command::new(find_bash())
+            .args(["-c", &script])
+            .current_dir(temp.path())
+            .env("PATH", prepend_path(&bin_dir))
+            .env("RUNNER_TEMP", to_posix(temp.path()))
+            .env("CASE", case)
+            .env("BUNDLE", "bundle.mcpb")
+            .env("BUNDLE_TAG", "component-v1.0.0")
+            .env("TAG", "component/v1.0.0")
+            .env("COMMIT", "0".repeat(40))
+            .env("SIGNER_DIGEST", "434f8fa18424aec114b7526a7e48ae410af82410")
+            .env("GH_REPO", "owner/repo")
+            .env("GITHUB_SERVER_URL", "https://github.com")
+            // SHA-256 of "bundle".
+            .env(
+                "SHA256",
+                "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
+            )
+            .output()
+            .expect("run bash");
+        let calls = read(&temp.path().join("calls"));
+        assert_eq!(output.status.success(), succeeds, "{case}: {output:?}\n{calls}");
+        assert_eq!(calls.contains("release create"), creates, "{case}: {calls}");
+    }
+}
+
+#[test]
+fn bundle_release_refuses_bad_signer_digest() {
+    let script = bundle_script();
+    let (short, long, upper, nl) = (
+        "0".repeat(39),
+        "0".repeat(41),
+        "A".repeat(40),
+        format!("{}\n", "0".repeat(40)),
+    );
+    for bad in ["", "not-a-sha", &short, &long, &upper, &nl] {
+        let temp = TempDir::new("xtask-mcp-bad-signer");
+        let bin_dir = temp.path().join("bin");
+        fs::create_dir_all(&bin_dir).expect("bin dir");
+        fs::write(
+            bin_dir.join("gh"),
+            "#!/usr/bin/env bash\necho \"$*\" >> calls\nexit 9\n",
+        )
+        .expect("write fake");
+        make_executable(&bin_dir.join("gh"));
+        let output = Command::new(find_bash())
+            .args(["-c", &script])
+            .current_dir(temp.path())
+            .env("PATH", prepend_path(&bin_dir))
+            .env("RUNNER_TEMP", to_posix(temp.path()))
+            .env("SIGNER_DIGEST", bad)
+            .output()
+            .expect("run bash");
+        assert!(!output.status.success(), "expected failure for {bad:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains("SIGNER_DIGEST must be a 40-hex commit SHA"),
+            "missing validation message for {bad:?}: stdout={:?} stderr={:?}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(!temp.path().join("calls").exists(), "gh called for {bad:?}");
+    }
+}
+
+#[test]
+fn preflight_extracts_only_anchored_release_binary_pin() {
+    let text = read(&root().join(".github/workflows/publish-mcp.yml"));
+    let all: Vec<&str> = text.lines().collect();
+    let idx = all
+        .iter()
+        .position(|l| l.contains("signer_digest=\"$(LC_ALL=C sed -En"))
+        .expect("signer_digest sed line");
+    let snippet = all[idx..idx + 3].join("\n");
+    let (pin, old) = (
+        "434f8fa18424aec114b7526a7e48ae410af82410",
+        "0000000000000000000000000000000000000000",
+    );
+    let wf_ref = "ryanduguid/release-policy/.github/workflows/release-binary.yml";
+    let cases = [
+        (format!("    uses: {wf_ref}@{pin}\n"), pin),
+        (
+            format!("# uses: {wf_ref}@{old}\n    uses: {wf_ref}@{pin}  # v0.20.0\n"),
+            pin,
+        ),
+        (
+            format!("    uses: other/release-policy/.github/workflows/release-binary.yml@{old}\n"),
+            "",
+        ),
+        (format!("    uses: {wf_ref}@{pin}\n    uses: {wf_ref}@{old}\n"), ""),
+    ];
+    for (yaml, want) in cases {
+        let temp = TempDir::new("xtask-mcp-sed");
+        let wf = temp
+            .path()
+            .join(".github/workflows/release-monthly-close-control-plane.yml");
+        fs::create_dir_all(wf.parent().expect("parent")).expect("mkdir");
+        fs::write(&wf, yaml).expect("write wf");
+        let cmd = format!("set -euo pipefail\n{snippet}\nprintf '%s' \"$signer_digest\"");
+        let out = Command::new(find_bash())
+            .args(["-c", &cmd])
+            .current_dir(temp.path())
+            .output()
+            .expect("bash");
+        assert_eq!(out.status.success(), !want.is_empty(), "{want}: {out:?}");
+        if !want.is_empty() {
+            assert_eq!(String::from_utf8_lossy(&out.stdout), want);
+        }
+    }
 }

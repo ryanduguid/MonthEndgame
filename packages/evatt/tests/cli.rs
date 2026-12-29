@@ -806,7 +806,7 @@ fn disclosure_is_private_exclusive_versioned_and_bound_to_unchanged_bytes() {
     assert!(
         String::from_utf8(record.clone())
             .unwrap()
-            .contains("\"tool_version\": \"1.0.0\"")
+            .contains("\"tool_version\": \"1.0.1\"")
     );
     assert_eq!(code(&repo.disclosure("disclosure-check")), 0);
     assert_eq!(code(&repo.disclosure("disclosure-record")), 1);
@@ -814,11 +814,15 @@ fn disclosure_is_private_exclusive_versioned_and_bound_to_unchanged_bytes() {
     repo.put("in.md", b"PERSON_01\n");
     assert_eq!(code(&repo.disclosure("disclosure-check")), 2);
     repo.put("in.md", b"PERSON_01\r\n");
-    let old = String::from_utf8(record)
-        .unwrap()
-        .replace("\"tool_version\": \"1.0.0\"", "\"tool_version\": \"0.2.0\"");
-    repo.put("out.disclosure.json", old.as_bytes());
-    assert_eq!(code(&repo.disclosure("disclosure-check")), 2);
+    let record = String::from_utf8(record).unwrap();
+    for previous in ["0.2.0", "1.0.0"] {
+        let old = record.replace(
+            "\"tool_version\": \"1.0.1\"",
+            &format!("\"tool_version\": \"{previous}\""),
+        );
+        repo.put("out.disclosure.json", old.as_bytes());
+        assert_eq!(code(&repo.disclosure("disclosure-check")), 2);
+    }
     repo.put("out.disclosure.json", b"{\"Sample Sensitive Sentinel\":NaN}");
     let output = repo.disclosure("disclosure-check");
     assert_eq!(code(&output), 1);

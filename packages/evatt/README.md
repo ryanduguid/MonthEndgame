@@ -2,13 +2,13 @@
 
 | Binary | Version | Command |
 | --- | --- | --- |
-| `evatt` | `1.0.0` (unreleased) | `evatt` |
+| `evatt` | `1.0.1` | `evatt` |
 
 This checkout builds a standalone Rust binary. It needs no installed Python.
 The Python import API and map-writing facility have been removed. Version
-0.2.0 remains the prior Python release; nothing is published to PyPI.
-There is no 1.0.0 release until a Rust release path is approved. See
-[RELEASING.md](RELEASING.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
+0.2.0 remains the prior Python release; nothing is published to PyPI or
+crates.io. See [RELEASING.md](RELEASING.md) and
+[RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Scope and assurance boundary
 
@@ -67,8 +67,9 @@ cargo build --locked --release
 ```
 
 On Windows the binary is `target\release\evatt.exe`. Either put the binary
-on `PATH` or use its full path in the examples below. Rust 1.99.0 builds the
-crate; `git` on `PATH` is the only runtime program it calls.
+on `PATH` or use its full path in the examples below. Rust 1.99 or later builds
+the crate (`rust-toolchain.toml` pins `1.100.1`); `git` on `PATH` is the only
+runtime program it calls.
 
 ```
 evatt redact  --in notes.md --map entities.json --out build/notes.md
@@ -349,10 +350,11 @@ identifier leaks a client's number.
      letter before it (`2024tfn: 12345678`, `clientTfn: 12345678`, or a JSON
      string's `\nTFN: 12345678`, as labels are read in the text as written), so
      a word that merely ends in one (`syntax file 12345678`) masks its number too.
-     It also reads a label with a plural or a number word glued after it (`s`,
-     `no`, `nos`, `num`, `number`, `numbers`: `TFNs 12345678`,
-     `tfnNumber: 12345678`, `abnNo 12345678`), but no other letter, so
-     `abnormal 12345678` and `tfnId: 12345678` stay in clear;
+     It also reads a label with a plural, number or id word glued after it (`s`,
+     `no`, `nos`, `num`, `number`, `numbers`, `id`, `ids`: `TFNs 12345678`,
+     `TFNs: 12.345.678`, `tfnNumber: 12345678`, `abnNo 12345678`,
+     `tfnId: 12345678`), but no other letter, so `abnormal 12345678` and
+     `tfnIdentifier: 12345678` stay in clear;
    - a number wrapped across a line break where a full stop after it reads as a
      list marker (`123 456` then `782.`).
 4. A mask cuts no date, time, BSB, amount, phone number or decimals, apart
@@ -409,9 +411,8 @@ unchanged:
   `redact` covers but the hook does not;
 - a number that fails every check digit and has no label within 40 bytes on its
   line, including an 8-digit TFN written without a label (`invoice 123456789`)
-  or with a letter after its label other than a plural or number word
-  (`tfnId: 12345678`), and a labelled number with dots or commas between its
-  digits after such a glued label (`TFNs: 12.345.678`);
+  or with a letter after its label other than a plural, number or id word
+  (`tfnIdentifier: 12345678`);
 - an identifier whose groups a field delimiter splits: a pipe, 2 or more spaces,
   or a comma outside the comma form (`| 123 | 456 | 782 |`,
   `client 123  456  782`, `Client,123456,782,450.00`);

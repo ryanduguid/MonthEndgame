@@ -1,4 +1,4 @@
-# Accounting Review Pipeline documentation
+# MonthEndgame documentation
 
 - [Supplier information for a firm's AI register](ai-register-entries.md)
 - [Crates.io release checks](crates-io.md)

@@ -97,8 +97,53 @@ pub struct CsvTable {
     rows: Vec<(usize, Vec<String>)>,
 }
 
+pub(crate) const XERO_TB_V1_MARKERS: [&str; 6] = [
+    "ReportDate",
+    "Tenant",
+    "Section",
+    "AccountID",
+    "YTDDebit",
+    "YTDCredit",
+];
+
+fn match_csv_headers(
+    headers: &[String],
+    index: &BTreeMap<String, usize>,
+    legacy: &[&str],
+    exact_alt: &[&str],
+    alt_markers: &[&str],
+    label: &str,
+) -> Result<bool> {
+    if !exact_alt.is_empty()
+        && headers.len() == exact_alt.len()
+        && headers.iter().zip(exact_alt).all(|(h, req)| h == req)
+    {
+        return Ok(true);
+    }
+    if !alt_markers.is_empty() && headers.iter().any(|h| alt_markers.contains(&h.as_str())) {
+        return Err(format!("{label}: canonical schema header mismatch"));
+    }
+    for &req in legacy {
+        if !index.contains_key(req) {
+            return Err(format!("{label}: missing required header '{req}'"));
+        }
+    }
+    Ok(false)
+}
+
 impl CsvTable {
     pub fn load(path: &Path, required: &[&str], label: &str) -> Result<Self> {
+        let (table, _) = Self::load_with_exact_alt(path, required, &[], &[], label)?;
+        Ok(table)
+    }
+
+    pub(crate) fn load_with_exact_alt(
+        path: &Path,
+        legacy: &[&str],
+        exact_alt: &[&str],
+        alt_markers: &[&str],
+        label: &str,
+    ) -> Result<(Self, bool)> {
         let bytes = crate::beneath::read(path).map_err(|e| format!("cannot read {label}: {e}"))?;
         let raw = String::from_utf8(bytes).map_err(|e| format!("cannot read {label}: {e}"))?;
         let text = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
@@ -108,6 +153,7 @@ impl CsvTable {
             .ok_or_else(|| format!("{label}: CSV file is empty"))?
             .map_err(|e| format!("{label}: CSV parse error: {e}"))?;
         let width = header.len();
+        let mut headers = Vec::with_capacity(width);
         let mut index = BTreeMap::new();
         for (col, name) in header.iter().enumerate() {
             let trimmed = name.trim().to_string();
@@ -116,12 +162,9 @@ impl CsvTable {
                     "{label}: ambiguous or blank header column '{trimmed}'"
                 ));
             }
+            headers.push(trimmed);
         }
-        for &req in required {
-            if !index.contains_key(req) {
-                return Err(format!("{label}: missing required header '{req}'"));
-            }
-        }
+        let is_alt = match_csv_headers(&headers, &index, legacy, exact_alt, alt_markers, label)?;
         let mut rows = Vec::new();
         for (idx, rec) in records.enumerate() {
             let row_num = idx + 2;
@@ -137,7 +180,7 @@ impl CsvTable {
             }
             rows.push((row_num, fields));
         }
-        Ok(Self { index, rows })
+        Ok((Self { index, rows }, is_alt))
     }
 
     pub fn rows(&self) -> &[(usize, Vec<String>)] {
@@ -218,9 +261,9 @@ pub fn is_valid_abn(raw: &str) -> bool {
 
 pub fn normalise_contact_name(raw: &str) -> String {
     let mut words: Vec<String> = raw
-        .to_ascii_lowercase()
+        .to_lowercase()
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect::<String>()
         .split_whitespace()
         .map(str::to_owned)
@@ -279,8 +322,25 @@ fn emit_contact_group_findings(
     }
 }
 
+/// An export with a header and no rows checks nothing, so it must not pass. The
+/// ledger may hold none, so it is a finding to confirm and not a refusal.
+fn require_rows(key: &[u8], empty: bool, label: &str, findings: &mut Vec<HealthFinding>) {
+    if empty {
+        findings.push(HealthFinding {
+            finding_code: "MISSING_EVIDENCE",
+            risk: Risk::Medium,
+            opaque_ref: audit_log::hash_ref(key, "evd", label),
+            where_to_fix: format!("Confirm that the ledger has none, or export the {label} again"),
+            evidence_summary: format!(
+                "The {label} has no data rows, so nothing in it was checked."
+            ),
+        });
+    }
+}
+
 fn check_contacts(key: &[u8], path: &Path, findings: &mut Vec<HealthFinding>) -> Result<()> {
     let table = CsvTable::load(path, &["ContactName", "TaxNumber"], "contacts CSV")?;
+    require_rows(key, table.rows().is_empty(), "contacts CSV", findings);
     let mut by_abn: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     let mut by_norm: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (row_num, row) in table.rows() {
@@ -696,7 +756,8 @@ fn check_tb_account_class(
             code,
             "Suspense or clearing account carries a non-zero closing balance at period end.".into(),
         ));
-    } else if normal_debit && closing < 0 {
+    } else if (normal_debit && closing < 0) || (normal_credit && closing > 0) {
+        let normal = if closing < 0 { "debit" } else { "credit" };
         findings.push(tb_finding(
             key,
             "INVERSE_NORMAL_BALANCE",
@@ -704,19 +765,7 @@ fn check_tb_account_class(
             row_num,
             code,
             format!(
-                "Closing balance has opposite sign to normal debit class '{}'.",
-                class.as_str()
-            ),
-        ));
-    } else if normal_credit && closing > 0 {
-        findings.push(tb_finding(
-            key,
-            "INVERSE_NORMAL_BALANCE",
-            Risk::Medium,
-            row_num,
-            code,
-            format!(
-                "Closing balance has opposite sign to normal credit class '{}'.",
+                "Closing balance has opposite sign to normal {normal} class '{}'.",
                 class.as_str()
             ),
         ));
@@ -752,13 +801,194 @@ fn parse_tb_row<'a>(
     Ok((code, opening, debit, credit, closing))
 }
 
+pub(crate) struct XeroTbRow<'a> {
+    pub row_num: usize,
+    pub code: &'a str,
+    pub opening: i128,
+    pub debit: i128,
+    pub credit: i128,
+    pub closing: i128,
+}
+
+fn parse_non_neg_cents(raw: &str, label: &str) -> Result<i128> {
+    if raw.trim_start().starts_with('-') {
+        return Err(format!("{label}: amount must be non-negative"));
+    }
+    parse_cents_strict(raw, label)
+}
+
+fn checked_xero_tb_balances(
+    debit: i128,
+    credit: i128,
+    ytd_debit: i128,
+    ytd_credit: i128,
+    row_num: usize,
+) -> Result<(i128, i128)> {
+    let closing = ytd_debit
+        .checked_sub(ytd_credit)
+        .ok_or_else(|| format!("trial balance CSV row {row_num}: closing balance overflow"))?;
+    let movement = debit
+        .checked_sub(credit)
+        .ok_or_else(|| format!("trial balance CSV row {row_num}: movement overflow"))?;
+    let opening = closing
+        .checked_sub(movement)
+        .ok_or_else(|| format!("trial balance CSV row {row_num}: opening balance overflow"))?;
+    Ok((opening, closing))
+}
+
+fn checked_xero_tb_sum(acc: i128, val: i128, label: &str) -> Result<i128> {
+    acc.checked_add(val)
+        .ok_or_else(|| format!("trial balance CSV: {label} total overflow"))
+}
+
+fn require_xero_tb_field<'a>(
+    table: &'a CsvTable,
+    row_num: usize,
+    row: &'a [String],
+    col: &str,
+) -> Result<&'a str> {
+    let val = table.cell(row, col);
+    if val.is_empty() {
+        return Err(format!("trial balance CSV row {row_num}: blank {col}"));
+    }
+    Ok(val)
+}
+
+struct XeroTbValidation<'a> {
+    seen_ids: BTreeSet<&'a str>,
+    seen_codes: BTreeSet<&'a str>,
+    meta: Option<(&'a str, &'a str)>,
+    sum_dr: i128,
+    sum_cr: i128,
+    sum_ytd_dr: i128,
+    sum_ytd_cr: i128,
+}
+
+impl<'a> XeroTbValidation<'a> {
+    fn check_meta(&mut self, report_date: &'a str, tenant: &'a str, row_num: usize) -> Result<()> {
+        if let Some((first_date, first_tenant)) = self.meta {
+            if report_date != first_date {
+                return Err(format!(
+                    "trial balance CSV row {row_num}: multiple ReportDate values"
+                ));
+            }
+            if tenant != first_tenant {
+                return Err(format!(
+                    "trial balance CSV row {row_num}: multiple Tenant values"
+                ));
+            }
+        } else {
+            self.meta = Some((report_date, tenant));
+        }
+        Ok(())
+    }
+}
+
+fn parse_xero_tb_v1_row<'a>(
+    table: &'a CsvTable,
+    row_num: usize,
+    row: &'a [String],
+    state: &mut XeroTbValidation<'a>,
+) -> Result<XeroTbRow<'a>> {
+    let report_date = table.cell(row, "ReportDate");
+    if isodate::date_fromisoformat(report_date).is_none() {
+        return Err(format!(
+            "trial balance CSV row {row_num}: invalid ReportDate"
+        ));
+    }
+    let tenant = require_xero_tb_field(table, row_num, row, "Tenant")?;
+    let _ = require_xero_tb_field(table, row_num, row, "Section")?;
+    let account_id = require_xero_tb_field(table, row_num, row, "AccountID")?;
+    let _ = require_xero_tb_field(table, row_num, row, "AccountName")?;
+    let code = require_xero_tb_field(table, row_num, row, "AccountCode")?;
+    state.check_meta(report_date, tenant, row_num)?;
+    if !state.seen_ids.insert(account_id) {
+        return Err(format!(
+            "trial balance CSV row {row_num}: duplicate AccountID"
+        ));
+    }
+    if !state.seen_codes.insert(code) {
+        return Err(format!(
+            "trial balance CSV row {row_num}: duplicate AccountCode"
+        ));
+    }
+    let debit = parse_non_neg_cents(table.cell(row, "Debit"), "TB Debit")?;
+    let credit = parse_non_neg_cents(table.cell(row, "Credit"), "TB Credit")?;
+    let ytd_debit = parse_non_neg_cents(table.cell(row, "YTDDebit"), "TB YTDDebit")?;
+    let ytd_credit = parse_non_neg_cents(table.cell(row, "YTDCredit"), "TB YTDCredit")?;
+    let (opening, closing) =
+        checked_xero_tb_balances(debit, credit, ytd_debit, ytd_credit, row_num)?;
+    state.sum_dr = checked_xero_tb_sum(state.sum_dr, debit, "Debit")?;
+    state.sum_cr = checked_xero_tb_sum(state.sum_cr, credit, "Credit")?;
+    state.sum_ytd_dr = checked_xero_tb_sum(state.sum_ytd_dr, ytd_debit, "YTDDebit")?;
+    state.sum_ytd_cr = checked_xero_tb_sum(state.sum_ytd_cr, ytd_credit, "YTDCredit")?;
+    Ok(XeroTbRow {
+        row_num,
+        code,
+        opening,
+        debit,
+        credit,
+        closing,
+    })
+}
+
+fn require_tb_rows(table: &CsvTable) -> Result<()> {
+    if table.rows().is_empty() {
+        return Err("trial balance CSV contains no data rows".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn load_xero_tb_v1_rows<'a>(table: &'a CsvTable) -> Result<Vec<XeroTbRow<'a>>> {
+    require_tb_rows(table)?;
+    let mut state = XeroTbValidation {
+        seen_ids: BTreeSet::new(),
+        seen_codes: BTreeSet::new(),
+        meta: None,
+        sum_dr: 0,
+        sum_cr: 0,
+        sum_ytd_dr: 0,
+        sum_ytd_cr: 0,
+    };
+    let mut out = Vec::with_capacity(table.rows().len());
+    for (row_num, row) in table.rows() {
+        out.push(parse_xero_tb_v1_row(table, *row_num, row, &mut state)?);
+    }
+    if state.sum_dr != state.sum_cr {
+        return Err("trial balance CSV: movement Debit and Credit totals do not balance".into());
+    }
+    if state.sum_ytd_dr != state.sum_ytd_cr {
+        return Err("trial balance CSV: YTD Debit and Credit totals do not balance".into());
+    }
+    Ok(out)
+}
+
+fn load_legacy_tb_rows<'a>(table: &'a CsvTable) -> Result<Vec<XeroTbRow<'a>>> {
+    require_tb_rows(table)?;
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let mut out = Vec::with_capacity(table.rows().len());
+    for (row_num, row) in table.rows() {
+        let (code, opening, debit, credit, closing) =
+            parse_tb_row(table, *row_num, row, &mut seen)?;
+        out.push(XeroTbRow {
+            row_num: *row_num,
+            code,
+            opening,
+            debit,
+            credit,
+            closing,
+        });
+    }
+    Ok(out)
+}
+
 fn check_trial_balance(
     key: &[u8],
     path: &Path,
     classes: Option<&BTreeMap<String, AccountClass>>,
     findings: &mut Vec<HealthFinding>,
 ) -> Result<()> {
-    let cols = [
+    let legacy = [
         "AccountCode",
         "AccountName",
         "OpeningBalance",
@@ -766,25 +996,33 @@ fn check_trial_balance(
         "Credit",
         "ClosingBalance",
     ];
-    let table = CsvTable::load(path, &cols, "trial balance CSV")?;
-    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let (table, is_v1) = CsvTable::load_with_exact_alt(
+        path,
+        &legacy,
+        &crate::loader::TB_COLUMNS,
+        &XERO_TB_V1_MARKERS,
+        "trial balance CSV",
+    )?;
+    let rows = if is_v1 {
+        load_xero_tb_v1_rows(&table)?
+    } else {
+        load_legacy_tb_rows(&table)?
+    };
     let mut unmapped: usize = 0;
-    for (row_num, row) in table.rows() {
-        let (code, opening, debit, credit, closing) =
-            parse_tb_row(&table, *row_num, row, &mut seen)?;
-        if opening != 0 && debit == 0 && credit == 0 {
+    for r in rows {
+        if r.opening != 0 && r.debit == 0 && r.credit == 0 {
             findings.push(tb_finding(
                 key,
                 "DORMANT_ACCOUNT_BALANCE",
                 Risk::Low,
-                *row_num,
-                code,
+                r.row_num,
+                r.code,
                 "Account carries a non-zero opening balance with zero period movement.".into(),
             ));
         }
         if let Some(class_map) = classes {
-            match class_map.get(code).copied() {
-                Some(c) => check_tb_account_class(key, *row_num, code, closing, c, findings),
+            match class_map.get(r.code).copied() {
+                Some(c) => check_tb_account_class(key, r.row_num, r.code, r.closing, c, findings),
                 None => unmapped += 1,
             }
         }
@@ -817,6 +1055,7 @@ fn check_bank_summary(
         "Reconciled",
     ];
     let table = CsvTable::load(path, &REQ, "bank summary CSV")?;
+    require_rows(key, table.rows().is_empty(), "bank summary CSV", findings);
     let as_of_ord = i64::from(isodate::ordinal(as_of));
     let stale_limit = i64::from(stale_days);
     for (row_num, row) in table.rows() {
@@ -933,6 +1172,7 @@ pub fn run(config: &HealthCheckConfig<'_>) -> Result<Json> {
         if inferred_as_of.is_none() {
             inferred_as_of = txs.iter().map(|t| t.date).max();
         }
+        require_rows(key, txs.is_empty(), "transactions CSV", &mut findings);
         check_gst_codes(key, &txs, &mut findings);
         check_duplicate_expenses(key, &txs, config.duplicate_window_days, &mut findings);
         check_concentration(key, &txs, config.concentration_pct, &mut findings)?;
@@ -1150,6 +1390,85 @@ mod tests {
         })
         .unwrap();
         assert!(pass.at("status").is_str("PASS"));
+    }
+
+    #[test]
+    fn contact_names_keep_letters_outside_ascii() {
+        assert_eq!(
+            normalise_contact_name("\u{674e}\u{4f1f}"),
+            "\u{674e}\u{4f1f}"
+        );
+        assert_eq!(
+            normalise_contact_name("CAF\u{c9} Noir Pty Ltd"),
+            "caf\u{e9} noir"
+        );
+        assert_ne!(
+            normalise_contact_name("Zo\u{eb} Trading"),
+            normalise_contact_name("Zo\u{e9} Trading")
+        );
+        let dir = TempDir::new();
+        let txs = dir.join("transactions.csv");
+        fs::write(
+            &txs,
+            "Date,AccountCode,Contact,Description,Reference,TaxType,Debit,Credit\n\
+             2026-10-01,400,\u{674e}\u{4f1f},Fabricated,INV-1,GST on Expenses,100.00,\n\
+             2026-10-02,400,\u{674e}\u{4f1f},Fabricated,INV-1,GST on Expenses,100.00,\n",
+        )
+        .unwrap();
+        let result = run(&HealthCheckConfig {
+            transactions: Some(&txs),
+            ..HealthCheckConfig::default()
+        })
+        .unwrap();
+        assert!(result.at("status").is_str("REVIEW"));
+        assert!(pyjson::dumps(&result, false).contains("POSSIBLE_DUPLICATE_EXPENSE"));
+    }
+
+    #[test]
+    fn an_export_with_no_rows_does_not_pass() {
+        let dir = TempDir::new();
+        let file = |name: &str, header: &str| {
+            let path = dir.join(name);
+            fs::write(&path, format!("{header}\n")).unwrap();
+            path
+        };
+        let contacts = file("contacts.csv", "ContactName,TaxNumber");
+        let transactions = file(
+            "transactions.csv",
+            "Date,AccountCode,Contact,Description,Reference,TaxType,Debit,Credit",
+        );
+        let trial_balance = file(
+            "tb.csv",
+            "AccountCode,AccountName,OpeningBalance,Debit,Credit,ClosingBalance",
+        );
+        let bank_summary = file(
+            "bank.csv",
+            "BankAccount,Date,Description,Reference,Amount,Reconciled",
+        );
+        let result = run(&HealthCheckConfig {
+            contacts: Some(&contacts),
+            transactions: Some(&transactions),
+            bank_summary: Some(&bank_summary),
+            as_of: isodate::date_fromisoformat("2026-10-31"),
+            ..HealthCheckConfig::default()
+        })
+        .unwrap();
+        assert!(result.at("status").is_str("REVIEW"));
+        let findings = result.at("findings").as_array().unwrap();
+        assert_eq!(findings.len(), 3);
+        assert!(
+            findings
+                .iter()
+                .all(|finding| finding.at("finding_code").is_str("MISSING_EVIDENCE"))
+        );
+        assert_eq!(
+            run(&HealthCheckConfig {
+                trial_balance: Some(&trial_balance),
+                ..HealthCheckConfig::default()
+            })
+            .unwrap_err(),
+            "trial balance CSV contains no data rows"
+        );
     }
 
     #[test]
@@ -1417,6 +1736,93 @@ mod tests {
                     ..Default::default()
                 })
                 .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn health_check_accepts_xero_tb_v1_contract_fixtures_and_dormant_rows() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../contracts/xero-trial-balance-v1/fixtures");
+        let dir = TempDir::new();
+        let classes = dir.join("classes.csv");
+        fs::write(
+            &classes,
+            "AccountCode,AccountClass\n090,asset\n800,liability\n",
+        )
+        .unwrap();
+        let out = run(&HealthCheckConfig {
+            trial_balance: Some(&fixtures.join("passing.csv")),
+            account_classes: Some(&classes),
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(out.at("status").is_str("PASS"), "{out:?}");
+
+        for bad_fixture in ["failing_movement.csv", "failing_ytd.csv"] {
+            assert!(
+                run(&HealthCheckConfig {
+                    trial_balance: Some(&fixtures.join(bad_fixture)),
+                    ..Default::default()
+                })
+                .is_err(),
+                "{bad_fixture}"
+            );
+        }
+        assert!(checked_xero_tb_balances(0, 0, i128::MAX, -1, 2).is_err());
+        assert!(checked_xero_tb_balances(i128::MAX, -1, 0, 0, 2).is_err());
+        assert!(checked_xero_tb_balances(-1, i128::MAX, i128::MAX, 0, 2).is_err());
+        assert!(checked_xero_tb_sum(i128::MAX, 1, "Debit").is_err());
+
+        let dormant = dir.join("dormant.csv");
+        fs::write(
+            &dormant,
+            "ReportDate,Tenant,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebit,YTDCredit\n\
+             2026-06-30,Demo Co,Assets,id-1,Old Bond,190,0.00,0.00,500.00,0.00\n\
+             2026-06-30,Demo Co,Equity,id-2,Retained Earnings,960,0.00,0.00,0.00,500.00\n",
+        )
+        .unwrap();
+        let d_out = run(&HealthCheckConfig {
+            trial_balance: Some(&dormant),
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(pyjson::dumps(&d_out, false).contains("DORMANT_ACCOUNT_BALANCE"));
+    }
+
+    #[test]
+    fn health_check_rejects_malformed_xero_tb_v1_headers_and_rows() {
+        let dir = TempDir::new();
+        let hdr = "ReportDate,Tenant,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebit,YTDCredit\n";
+        for bad in [
+            hdr.to_string(),
+            "Tenant,ReportDate,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebit,YTDCredit\nDemo,2026-06-30,Assets,id-1,Bank,090,0,0,0,0\n".into(),
+            "ReportDate,Tenant,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebit,YTDCredit,SessionID\n2026-06-30,Demo,Assets,id-1,Bank,090,0,0,0,0,s1\n".into(),
+            "ReportDate,Tenant,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebit\n2026-06-30,Demo,Assets,id-1,Bank,090,0,0,0\n".into(),
+            format!("{hdr}bad,Demo,Assets,id-1,Bank,090,0,0,0,0\n"),
+            format!("{hdr}2026-06-30,,Assets,id-1,Bank,090,0,0,0,0\n"),
+            format!("{hdr}2026-06-30,Demo,,id-1,Bank,090,0,0,0,0\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,,Bank,090,0,0,0,0\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,,090,0,0,0,0\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,,0,0,0,0\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,0,0,10,0\n2026-07-31,Demo,Liabilities,id-2,AP,800,0,0,0,10\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,0,0,10,0\n2026-06-30,Other,Liabilities,id-2,AP,800,0,0,0,10\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,0,0,10,0\n2026-06-30,Demo,Liabilities,id-1,AP,800,0,0,0,10\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,0,0,10,0\n2026-06-30,Demo,Liabilities,id-2,AP,090,0,0,0,10\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,-0.00,0,0,0\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,0,-1,0,0\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,0,0,-10,0\n"),
+            format!("{hdr}2026-06-30,Demo,Assets,id-1,Bank,090,0,0,0,-10\n"),
+        ] {
+            let p = dir.join("bad_v1.csv");
+            fs::write(&p, &bad).unwrap();
+            assert!(
+                run(&HealthCheckConfig {
+                    trial_balance: Some(&p),
+                    ..Default::default()
+                })
+                .is_err(),
+                "{bad}"
             );
         }
     }

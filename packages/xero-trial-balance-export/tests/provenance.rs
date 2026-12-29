@@ -33,7 +33,7 @@ fn oauth_source_and_claims_require_review_before_their_pins_change() {
         (
             "README.md",
             include_bytes!("../README.md").as_slice(),
-            "A6A736505CF1459E23B51DD7CF40D2623386384E379375BC9DAEA862FB46E003",
+            "0A49BF7E5DD2D71068721ECB45E61FF7D7AAF8332F1EBC9C91BD2B30E4B2890B",
         ),
     ] {
         assert_eq!(
@@ -101,5 +101,5 @@ fn repository_wiring_has_no_python_runtime() {
     }
     let cargo = include_str!("../Cargo.toml");
     assert!(cargo.contains("publish = [\"crates-io\"]"));
-    assert!(cargo.contains("version = \"1.0.3\""));
+    assert!(cargo.contains("version = \"1.0.5\""));
 }

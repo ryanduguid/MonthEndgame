@@ -33,7 +33,7 @@ mod pyusage;
 use pyprocess::which_on_path_in;
 use pyprocess::{path_override, resolve_program, run_tree, which_on_path};
 
-const PIPELINE: &str = "accounting-review-pipeline";
+const PIPELINE: &str = "MonthEndgame";
 const GRANT_PROJECT: &str = "apps/grant-acquittal-workpapers";
 const DRIVER_PY: &str = "packages/monthly-close-control-plane/examples/utility_workflows.py";
 const DRIVER_RS: &str = "packages/monthly-close-control-plane/examples/utility_workflows.rs";
@@ -503,9 +503,7 @@ fn pipeline_root(source: &Path) -> Result<PathBuf, String> {
         .parent()
         .and_then(Path::parent)
         .map(Path::to_path_buf)
-        .ok_or_else(|| {
-            "Run setup from apps/grant-acquittal-workpapers in an accounting-review-pipeline checkout".to_owned()
-        })
+        .ok_or_else(|| "Run setup from apps/grant-acquittal-workpapers in a MonthEndgame checkout".to_owned())
 }
 
 fn has_driver(pipeline: &Path) -> bool {
@@ -607,7 +605,7 @@ fn setup(ops: &dyn Ops, source: &Path, workspace: &Path, replay_manifest: Option
     let workspace = resolve_path(workspace)?;
     let mut pipeline = pipeline_root(source)?;
     if revisions.is_none() && !has_driver(&pipeline) {
-        return Err("Run setup from apps/grant-acquittal-workpapers in an accounting-review-pipeline checkout".into());
+        return Err("Run setup from apps/grant-acquittal-workpapers in a MonthEndgame checkout".into());
     }
     let git_env = [("GIT_TERMINAL_PROMPT", "0"), ("LC_ALL", "C")];
     verify_workspace_isolation(ops, &workspace, &pipeline, &git_env)?;

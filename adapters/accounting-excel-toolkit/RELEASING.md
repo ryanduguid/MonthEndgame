@@ -1,6 +1,6 @@
 # Releasing
 
-Use [Accounting Review Pipeline releases](https://github.com/ryanduguid/accounting-review-pipeline/releases) for new component releases. The standalone `accounting-excel-toolkit` repository, which was retired in September 2026, held the earlier releases, including the immutable rollback release `v0.1.5`; they are no longer hosted, so a rollback now needs a new release from this repository.
+Use [MonthEndgame releases](https://github.com/ryanduguid/MonthEndgame/releases) for new component releases. The standalone `accounting-excel-toolkit` repository, which was retired in September 2026, held the earlier releases, including the immutable rollback release `v0.1.5`; they are no longer hosted, so a rollback now needs a new release from this repository.
 
 The active caller is the root [release-accounting-excel-toolkit.yml](../../.github/workflows/release-accounting-excel-toolkit.yml). It selects only `adapters/accounting-excel-toolkit/` through a namespaced `accounting-excel-toolkit/v*` tag.
 
@@ -13,14 +13,20 @@ Before tagging:
 3. From an operator session authenticated with repository Administration read access, run:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`. The Actions `GITHUB_TOKEN` cannot be granted repository Administration read access, so the tag workflow cannot perform this preflight itself.
 4. Confirm the component's `VERSION` and `RELEASE_NOTES.md` describe the separately approved version. Keep the notes heading as `# vMAJOR.MINOR.PATCH`; the root caller supplies the tag namespace.
-5. After separate release approval, create an annotated tag on the current remote `main` commit, for example `git tag -a accounting-excel-toolkit/v1.1.0 -m "accounting-excel-toolkit/v1.1.0"` (use `-s` instead of `-a` when a signing key is configured), then push only that tag.
+5. After separate release approval, fetch `main` and check that `origin/main` still points to the approved commit. Sign and push only the component tag.
 
-The standalone repository published `v0.1.0`, `v0.1.2` and `v0.1.5`; its `v0.1.1`, `v0.1.3` and `v0.1.4` tags recorded failed preflights with no releases or assets, and pilot run 31822769922 recorded the `v0.1.1` Administration-read failure. Those tags and runs went with the repository. Do not reuse those version numbers. `VERSION` and `RELEASE_NOTES.md` describe `v1.1.0`; a later version needs its own version-and-notes change as well.
+    ```bash
+    git fetch origin main
+    git tag -s accounting-excel-toolkit/v1.1.1 -m "accounting-excel-toolkit/v1.1.1" origin/main
+    git push origin accounting-excel-toolkit/v1.1.1
+    ```
+
+The standalone repository published `v0.1.0`, `v0.1.2` and `v0.1.5`; its `v0.1.1`, `v0.1.3` and `v0.1.4` tags recorded failed preflights with no releases or assets, and pilot run 31822769922 recorded the `v0.1.1` Administration-read failure. Those tags and runs went with the repository. Do not reuse those version numbers. `VERSION` and `RELEASE_NOTES.md` describe `v1.1.1`; a later version needs its own version-and-notes change as well.
 
 The workflow reruns the regression suite, builds deterministic ZIP and tar.gz source archives, generates an SPDX 2.3 SBOM and `SHA256SUMS`, records GitHub provenance and SBOM attestations, then publishes a draft release only after every asset is uploaded. The archive helper fixes the timezone to UTC and Git text conversion to LF so the same tagged tree produces the same archive bytes on Linux and Windows. Existing releases are refused rather than overwritten.
 
@@ -46,8 +52,8 @@ source and signer identity:
 
 ```bash
 set -euo pipefail
-tag=accounting-excel-toolkit/v1.1.0
-repo=ryanduguid/accounting-review-pipeline
+tag=accounting-excel-toolkit/v1.1.1
+repo=ryanduguid/MonthEndgame
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
 test -n "$release_commit"
 policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
@@ -62,14 +68,14 @@ for file in *; do
   # From Release Policy a601f1d the release also carries the signed provenance
   # bundle, <stem>-<version>.intoto.jsonl, which holds the attestation itself.
   case "$file" in *.intoto.jsonl) continue ;; esac
-  gh attestation verify "$file" -R "$repo" \
+  gh attestation verify "$file" --owner ryanduguid \
     --source-digest "$release_commit" \
     --source-ref "refs/tags/$tag" \
     --signer-workflow ryanduguid/release-policy/.github/workflows/publish-archives.yml \
     --signer-digest "$policy_sha"
 done
 for archive in "accounting-excel-toolkit-${tag##*/v}.zip" "accounting-excel-toolkit-${tag##*/v}.tar.gz"; do
-  gh attestation verify "$archive" -R "$repo" \
+  gh attestation verify "$archive" --owner ryanduguid \
     --predicate-type https://spdx.dev/Document/v2.3 \
     --source-digest "$release_commit" \
     --source-ref "refs/tags/$tag" \
@@ -77,6 +83,10 @@ for archive in "accounting-excel-toolkit-${tag##*/v}.zip" "accounting-excel-tool
     --signer-digest "$policy_sha"
 done
 ```
+
+Releases signed whilst this repository was called `accounting-review-pipeline`
+carry that name, so a check by the new name refuses them. The recipe pins the owner
+and the tagged commit instead, which the rename does not change.
 
 Releases cut before the policy pin last moved verify against the
 `--signer-digest` that the active caller carried at the tagged commit, not the one

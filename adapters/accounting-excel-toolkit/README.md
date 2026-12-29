@@ -16,16 +16,16 @@
 
 <div align="center">
 
-[![Verify](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/standard-library-components.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/standard-library-components.yml)<br>
+[![Verify](https://github.com/ryanduguid/MonthEndgame/actions/workflows/standard-library-components.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/standard-library-components.yml)<br>
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-66023C?labelColor=000000&style=flat&color=66023C)](LICENSE)
 
 </div>
 
 Source-archive adapter `accounting-excel-toolkit` (Power Query and VBA); no Python distribution.
 
-The `accounting-excel-toolkit/v1.1.0` tag carries an immutable release with `.zip` and `.tar.gz` source archives, an SPDX SBOM and `SHA256SUMS`. Tagged releases call `ryanduguid/release-policy` `release-archive.yml` pinned by full commit SHA. Download the archive and copy the `.pq` and `.bas` files out of `powerquery/` and `vba/` by the steps below, or take them from a checkout.
+The `accounting-excel-toolkit/v1.1.1` tag carries an immutable release with `.zip` and `.tar.gz` source archives, an SPDX SBOM and `SHA256SUMS`. Tagged releases call `ryanduguid/release-policy` `release-archive.yml` pinned by full commit SHA. Download the archive and copy the `.pq` and `.bas` files out of `powerquery/` and `vba/` by the steps below, or take them from a checkout.
 
-Maintain this adapter at [Accounting Review Pipeline](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/adapters/accounting-excel-toolkit). Run the commands below from `adapters/accounting-excel-toolkit/`. Use the root [Xero trial-balance contract](../../contracts/xero-trial-balance-v1/) for the canonical API CSV header, fixtures and expected results; the interactive-export parser fixtures under `samples/` cover a separate format.
+Maintain this adapter at [MonthEndgame](https://github.com/ryanduguid/MonthEndgame/tree/main/adapters/accounting-excel-toolkit). Run the commands below from `adapters/accounting-excel-toolkit/`. Use the root [Xero trial-balance contract](../../contracts/xero-trial-balance-v1/) for the canonical API CSV header, fixtures and expected results; the interactive-export parser fixtures under `samples/` cover a separate format.
 
 Power Query (M) functions and VBA modules for accountants working with Australian ledger exports: a Xero trial balance parser, Xero aged receivables and payables parsers, an AU financial-year helper, ABN validation, workpaper formatting, keyed reconciliations.
 
@@ -335,7 +335,7 @@ See [the close-input contract roadmap](docs/close-input-contract-roadmap.md) for
 
 [`australian-accounting-skills`](https://github.com/ryanduguid/australian-accounting-skills): Claude Code skills for AU public-practice workflows; its `xero-exports` skill pairs with these parsers.
 
-[`xero-trial-balance-export`](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/xero-trial-balance-export): the API path for the same trial balance; use it when OAuth app access is on the table and skip the CSV cleanup entirely.
+[`xero-trial-balance-export`](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/xero-trial-balance-export): the API path for the same trial balance; use it when OAuth app access is on the table and skip the CSV cleanup entirely.
 
 ## Licence
 

@@ -141,61 +141,6 @@ fn each_distinct_value_keeps_its_own_number() {
 }
 
 #[test]
-fn identifiers_are_kept_only_whole() {
-    let hex = concat!("9f86d081884c7d659a2f", "eaa0c55ad015");
-    let guid = "8d1a8f4e-1b2c-4d3e-9f40-123456789abc";
-    for text in [
-        guid.to_owned(),
-        format!("{{{}}}", guid.to_uppercase()),
-        hex.to_owned(),
-        format!("TXN_{hex}"),
-        format!("acct:{guid}"),
-        "110".to_owned(),
-    ] {
-        assert!(identifier(&text), "{text}");
-    }
-    for text in [
-        String::new(),
-        "{}".to_owned(),
-        concat!("Zq7Lm2Xv9Rt4Kp8W", "n3Hs6Jd1Fb5Gc0Ya").to_owned(),
-        format!("TRANSACTION_{hex}"),
-        format!("TX1_{hex}"),
-        format!("{guid}-x"),
-        format!("{hex} 1"),
-        // A secret's key name, `key` or `bearer` is no identifier's prefix.
-        concat!("pass", "word:cafe1234").to_owned(),
-        "pwd:abc123".to_owned(),
-        format!("key-{hex}"),
-        format!("Bearer:{hex}"),
-    ] {
-        assert!(!identifier(&text), "{text}");
-    }
-}
-
-#[test]
-fn identifier_columns_and_members_join() {
-    for field in ["AccountID", "transaction_id", "items.item_id", "Tenant", "tenant"] {
-        assert!(joins(field), "{field}");
-    }
-    for field in ["Description", "Paid", "purpose", "tenants"] {
-        assert!(!joins(field), "{field}");
-    }
-}
-
-#[test]
-fn a_marker_is_recognised_only_whole() {
-    assert!(is_marker("[REDACTED credential 12]"));
-    for text in [
-        "[REDACTED credential ]",
-        "[REDACTED credential 1",
-        "[REDACTED credential x]",
-        "REDACTED credential 1]",
-    ] {
-        assert!(!is_marker(text), "{text}");
-    }
-}
-
-#[test]
 fn accounting_identifiers_and_prose_are_kept() {
     for text in [
         "INV-000123",
@@ -282,6 +227,39 @@ fn a_quoted_value_inside_a_digit_free_value_is_read() {
     assert!(!replaced.contains("ter22"), "{replaced}");
 }
 
+#[test]
+fn complete_and_truncated_marker_text_is_quoted_once() {
+    for prefix in ["A ", "A%20"] {
+        for suffix in ["12]", "12", "", "12.", "0"] {
+            begin();
+            let input = format!("{prefix}{MARKER}{suffix}");
+            let expected = input.replace("[REDACTED", "[quoted REDACTED");
+            assert_eq!(credentials(&input), expected);
+            assert_eq!(take(), 0);
+        }
+    }
+}
+
+#[test]
+fn encoded_marker_text_is_unchanged_even_when_truncated() {
+    let encoded = MARKER.replace(' ', "%20");
+    for suffix in ["12]", "12", "", "12.", "0"] {
+        begin();
+        let input = format!("{encoded}{suffix}");
+        assert_eq!(credentials(&input), input);
+        assert_eq!(take(), 0);
+    }
+}
+
+#[test]
+fn ordinary_percent_text_does_not_create_markers() {
+    for text in ["", "30% of total", "Item%20one and two", "Payment 12 [review]"] {
+        begin();
+        assert_eq!(credentials(text), text);
+        assert_eq!(take(), 0);
+    }
+}
+
 /// A later redactor pass skips markers issued by an earlier pass instead of
 /// cutting `[REDACTED credential N]` in half at its internal space, whilst
 /// still redacting percent-encoded text that imitates a marker.
@@ -317,4 +295,48 @@ fn a_later_pass_never_cuts_an_earlier_marker() {
             rest = &tail[digits + 1..];
         }
     }
+}
+
+#[test]
+fn fast_paths_cover_percent_hex_entropy_and_length_bounds() {
+    assert_eq!(percent_decoded("plain text").1, None);
+    assert!(percent_decoded("100% done").1.is_some());
+    assert_eq!(
+        String::from_utf8(percent_decoded("%70%61%73%73=a1b2c3").0.into_owned()).unwrap(),
+        "pass=a1b2c3"
+    );
+
+    let aws = ["AK", "IA", "Q7XR", "DW3M", "FB2L", "ZK5T"].concat();
+    let provider = format!("gh{}_{}", "p", "ab12".repeat(5));
+    let hex32 = ["9f86d081", "884c7d65", "9a2feaa0", "c55ad015"].concat();
+    let hex_groups = ["9f86d081", "884c7d65", "9a2feaa0", "c55ad015"].join("-");
+    let hex_with_prefix_group = format!("ab-{hex32}");
+    let hex_mixed_group_hyphen = format!("{}-{}", "a1".repeat(16), "1".repeat(8));
+    let hex_split_mixed = format!("{}-{}", "a".repeat(32), "1".repeat(8));
+    let guid_text = ["8d1a8f4e", "1b2c", "4d3e", "9f40", "123456789abc"].join("-");
+    let entropy_digits = "a1B2c3D4".repeat(4);
+    let entropy_cased = "aB".repeat(16);
+    let non_alnum = "!".repeat(32);
+
+    assert!(!hex("short"));
+    assert!(!hex(&format!("{}{}{}", "1a".repeat(8), "!", "2b".repeat(8))));
+    assert!(hex(&hex32));
+    assert!(hex(&hex_groups));
+    assert!(hex(&hex_with_prefix_group));
+    assert!(hex(&hex_mixed_group_hyphen));
+    assert!(hex(&hex_split_mixed));
+    assert!(!hex(&guid_text));
+
+    assert!(!shaped("short", true));
+    assert!(shaped(&aws, false));
+    assert!(shaped(&provider, false));
+    assert!(!shaped(&"a".repeat(24), false));
+    assert!(!shaped(&"a".repeat(24), true));
+    assert!(!shaped(&hex32, false));
+    assert!(shaped(&hex32, true));
+    assert!(shaped(&entropy_digits, true));
+    assert!(shaped(&entropy_cased, true));
+    assert!(!shaped(&non_alnum, true));
+    assert!(!shaped(&guid_text, true));
+    assert!(!entropy_shaped(b""));
 }

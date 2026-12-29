@@ -50,13 +50,13 @@ jobs:
       - name: Install the pinned RustSec audit tool
         id: install-cargo-audit
         continue-on-error: true
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-audit@0.23.0
           fallback: none
       - name: Install the pinned RustSec audit tool (retry)
         if: steps.install-cargo-audit.outcome == 'failure'
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-audit@0.23.0
           fallback: none
@@ -126,13 +126,13 @@ jobs:
       - name: Install the pinned licence notice generator
         id: install-cargo-about
         continue-on-error: true
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-about@0.9.3
           fallback: none
       - name: Install the pinned licence notice generator (retry)
         if: steps.install-cargo-about.outcome == 'failure'
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-about@0.9.3
           fallback: none
@@ -210,10 +210,10 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          curl --proto '=https' --proto-redir '=https' -sSLO "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl --proto '=https' --proto-redir '=https' -fsSLO --retry 3 "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
           echo "${SHELLCHECK_SHA256}  shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" | sha256sum --check
           tar -xJf "shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
-          curl --proto '=https' --proto-redir '=https' -sSLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --proto '=https' --proto-redir '=https' -fsSLO --retry 3 "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           echo "${ACTIONLINT_SHA256}  actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | sha256sum --check
           tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
       - name: Shellcheck the tracked shell scripts
@@ -237,6 +237,9 @@ jobs:
           - artifact-stem: elizabeth-anne-alexander
             binary: elizabeth-anne-alexander
             crate-registry: crates-io
+          - artifact-stem: evatt
+            binary: evatt
+            crate-registry: none
           - artifact-stem: monthly-close-control-plane
             binary: close-control
             crate-registry: crates-io
@@ -248,7 +251,7 @@ jobs:
             crate-registry: crates-io
     permissions:
       contents: read
-    uses: ryanduguid/release-policy/.github/workflows/release-binary-preflight.yml@ea7b505c54d8572cd995f0afe61ab00fb402182b
+    uses: ryanduguid/release-policy/.github/workflows/release-binary-preflight.yml@434f8fa18424aec114b7526a7e48ae410af82410
     with:
       artifact-stem: ${{ matrix.artifact-stem }}
       binary: ${{ matrix.binary }}
@@ -391,13 +394,13 @@ jobs:
       - name: install the pinned coverage tool
         id: install-cargo-llvm-cov
         continue-on-error: true
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-llvm-cov@0.9.1
           fallback: none
       - name: install the pinned coverage tool (retry)
         if: steps.install-cargo-llvm-cov.outcome == 'failure'
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-llvm-cov@0.9.1
           fallback: none
@@ -410,6 +413,7 @@ jobs:
         working-directory: .
         env:
           PACKAGE_DIR: ${{ matrix.package_dir }}
+          EVENT_NAME: ${{ github.event_name }}
           CI_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           CI_HEAD: ${{ github.sha }}
         run: |
@@ -446,19 +450,33 @@ jobs:
           esac
           export CI_PATHS
           RUSTUP_TOOLCHAIN=stable cargo run --locked --quiet --manifest-path tools/xtask/Cargo.toml -- select-paths >> "$GITHUB_OUTPUT"
-      - name: Build the independent Power BI producers before instrumentation
+      - name: Restore the independent Power BI producers cache
+        id: pbi-producers-cache
         if: matrix.package_dir == 'apps/australian-accounting-power-bi' && steps.windows-parity.outputs.run == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pbi-producers
+          key: pbi-producers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/review-ready-gate/Cargo.toml', 'packages/review-ready-gate/Cargo.lock', 'packages/review-ready-gate/rust-toolchain.toml', 'packages/review-ready-gate/src/**', 'packages/monthly-close-control-plane/Cargo.toml', 'packages/monthly-close-control-plane/Cargo.lock', 'packages/monthly-close-control-plane/rust-toolchain.toml', 'packages/monthly-close-control-plane/src/**', 'packages/monthly-close-control-plane/examples/current_trial_balance.csv', 'packages/monthly-close-control-plane/examples/prior_trial_balance.csv', 'packages/monthly-close-control-plane/examples/account_mapping.csv', 'packages/monthly-close-control-plane/examples/subledger_balances.csv', 'packages/monthly-close-control-plane/examples/review_note.json') }}-v1
+      - name: Build the independent Power BI producers before instrumentation
+        if: matrix.package_dir == 'apps/australian-accounting-power-bi' && steps.windows-parity.outputs.run == 'true' && steps.pbi-producers-cache.outputs.cache-hit != 'true'
         run: |
-          cargo build --locked --release --manifest-path ../../packages/review-ready-gate/Cargo.toml --bin review-ready --target-dir "$RUNNER_TEMP/pbi-producer-targets"
-          cargo build --locked --release --manifest-path ../../packages/monthly-close-control-plane/Cargo.toml --bin close-control --target-dir "$RUNNER_TEMP/pbi-producer-targets"
+          env -u GITHUB_SHA cargo build --locked --release --manifest-path ../../packages/review-ready-gate/Cargo.toml --bin review-ready --target-dir "$RUNNER_TEMP/pbi-producer-targets"
+          env -u GITHUB_SHA cargo build --locked --release --manifest-path ../../packages/monthly-close-control-plane/Cargo.toml --bin close-control --target-dir "$RUNNER_TEMP/pbi-producer-targets"
           suffix=
           if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; fi
-          mkdir "$RUNNER_TEMP/pbi-producers"
+          mkdir -p "$RUNNER_TEMP/pbi-producers"
           cp "$RUNNER_TEMP/pbi-producer-targets/release/review-ready$suffix" "$RUNNER_TEMP/pbi-producers/"
           cp "$RUNNER_TEMP/pbi-producer-targets/release/close-control$suffix" "$RUNNER_TEMP/pbi-producers/"
+      - name: Save the independent Power BI producers cache
+        if: matrix.package_dir == 'apps/australian-accounting-power-bi' && steps.windows-parity.outputs.run == 'true' && steps.pbi-producers-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pbi-producers
+          key: ${{ steps.pbi-producers-cache.outputs.cache-primary-key }}
       - name: prepare coverage for tests and external commands
         env:
           PACKAGE_DIR: ${{ matrix.package_dir }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           # These binaries return normally and flush exit profiles.
           continuous=false
@@ -492,6 +510,12 @@ jobs:
           printf 'export ARP_CHILD_LLVM_PROFILE_FILE=%q\n' "$LLVM_PROFILE_FILE" >> "$RUNNER_TEMP/coverage-env.sh"
           # Keep symbols in instrumented release builds even when Cargo.toml strips release binaries.
           printf 'export CARGO_PROFILE_RELEASE_STRIP=none\n' >> "$RUNNER_TEMP/coverage-env.sh"
+          # Pull requests skip full LTO consistently across every instrumented release step;
+          # main pushes, schedules and releases keep LTO=true and codegen-units=1.
+          if [ "${EVENT_NAME:-}" = pull_request ]; then
+            printf 'export CARGO_PROFILE_RELEASE_LTO=false\n' >> "$RUNNER_TEMP/coverage-env.sh"
+            printf 'export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16\n' >> "$RUNNER_TEMP/coverage-env.sh"
+          fi
           cargo llvm-cov clean --workspace
       - name: test with line coverage
         run: |
@@ -823,7 +847,7 @@ jobs:
 
   upload-coverage:
     needs: [changes, rust, python-coverage, windows-workspace]
-    if: github.repository == 'ryanduguid/accounting-review-pipeline' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository_id == '1327342413' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -862,7 +886,7 @@ jobs:
               raise SystemExit(f"Coverage report inventory differs: missing={sorted(expected - actual)}, extra={sorted(actual - expected)}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("files=" + ",".join("coverage/" + name for name in sorted(expected)) + "\n")
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: true
           files: ${{ steps.reports.outputs.files }}

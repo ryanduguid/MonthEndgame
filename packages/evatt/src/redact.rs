@@ -275,9 +275,9 @@ const IDENTIFIER_LABELS: [&str; 7] = [
     "business number",
     "company number",
 ];
-/// What the hook reads glued after a label (`TFNs`, `tfnNumber`, `abnNo`); the
+/// What the hook reads glued after a label (`TFNs`, `tfnNumber`, `abnNo`, `tfnId`); the
 /// first, empty, is all `redact` reads.
-const LABEL_SUFFIXES: [&str; 7] = ["", "s", "no", "nos", "num", "number", "numbers"];
+pub(crate) const LABEL_SUFFIXES: [&str; 9] = ["", "s", "no", "nos", "num", "number", "numbers", "id", "ids"];
 /// Words that say the figure straight after them is a bank account number.
 const ACCOUNT_LABELS: [&str; 4] = ["account", "acct", "acc", "a/c"];
 /// Words that may stand between an account label and its number.
@@ -401,8 +401,8 @@ pub fn checked_kind(digits: &str) -> Result<Option<&'static str>> {
 
 /// Whether an identifier's label sits on `span`'s line within `LABEL_REACH`
 /// bytes of it, read with markup blanked. For the hook, a label glued to the word
-/// or number before it counts (`2024tfn`, `clientTfn`), as does one with a plural
-/// or number word glued after it (`TFNs`, `tfnNumber`).
+/// or number before it counts (`2024tfn`, `clientTfn`), as does one with a plural,
+/// number or id word glued after it (`TFNs`, `tfnNumber`, `tfnId`).
 pub(crate) fn label_near(text: &str, span: (usize, usize)) -> bool {
     let from = text.floor_char_boundary(span.0.saturating_sub(LABEL_REACH));
     let to = text.ceil_char_boundary(span.1 + LABEL_REACH);
@@ -411,8 +411,8 @@ pub(crate) fn label_near(text: &str, span: (usize, usize)) -> bool {
 }
 
 /// Whether `text` holds an identifier's label, in any case, with no letter or digit
-/// after it and, unless `glued`, none before it. When `glued`, a plural or a
-/// number word may join the label first (`TFNs`, `tfnNumber`).
+/// after it and, unless `glued`, none before it. When `glued`, a plural, number or
+/// id word may join the label first (`TFNs`, `tfnNumber`, `tfnId`).
 fn names_identifier(text: &str, glued: bool) -> bool {
     let text = text.to_ascii_lowercase();
     let suffixes = if glued {
@@ -924,6 +924,7 @@ pub struct Redaction {
     pub text: String,
     pub counts: Counts,
     pub unknowns: Vec<Unknown>,
+    pub(crate) residual_range: std::ops::Range<usize>,
     kept: Vec<bool>,
 }
 
@@ -969,7 +970,9 @@ pub(crate) fn redact_with_matchers(
     let redacted = second.text;
     let lines = Lines::new(&redacted);
     let mut unknowns = input_placeholders(&text, &redacted, &lines)?;
+    let residual_start = unknowns.len();
     unknowns.extend(residual_with_lines(&redacted, &lines)?);
+    let residual_end = unknowns.len();
     for u in &mut unknowns {
         u.spans = u.spans.iter().filter_map(|s| source_span(&origin, s.0, s.1)).collect();
     }
@@ -985,6 +988,7 @@ pub(crate) fn redact_with_matchers(
         text: redacted,
         counts,
         unknowns,
+        residual_range: residual_start..residual_end,
         kept,
     })
 }

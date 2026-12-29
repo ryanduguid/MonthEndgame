@@ -37,7 +37,7 @@ for that release.
 4. Rehearse the release from `main` with a dry run:
 
     ```bash
-    gh workflow run release-elizabeth-anne-alexander.yml --repo ryanduguid/accounting-review-pipeline --ref main
+    gh workflow run release-elizabeth-anne-alexander.yml --repo ryanduguid/MonthEndgame --ref main
     ```
 
     Dispatch it only once step 3's checks have passed on `main`'s head. A
@@ -50,7 +50,7 @@ for that release.
    Administration read access; the workflow token cannot read it:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`.
@@ -58,7 +58,7 @@ for that release.
 
     ```bash
     git fetch origin main
-    git tag -a elizabeth-anne-alexander/v1.0.0 -m "elizabeth-anne-alexander/v1.0.0" origin/main
+    git tag -s elizabeth-anne-alexander/v1.0.0 -m "elizabeth-anne-alexander/v1.0.0" origin/main
     git push origin elizabeth-anne-alexander/v1.0.0
     ```
 
@@ -135,7 +135,7 @@ cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" data/Rust-CO
 
 If the job reports another musl version, replace the text after the musl
 heading in `about.hbs` with that release's `COPYRIGHT` from
-<https://musl.libc.org/releases/>, update the version in the heading and the
+<https://musl.libc.org/releases.html>, update the version in the heading and the
 version in `NOTICE`, then regenerate `THIRD-PARTY-LICENSES.txt`.
 `Python-LICENSE.txt` is CPython's licence, for the code that `NOTICE` names as
 ported from or adapting CPython.
@@ -146,11 +146,15 @@ version.
 ## Verify a release
 
 Download an explicit tag and target, never `latest`. The signer digest comes
-from the caller at the tagged commit, so the recipe stays right when the pin moves:
+from the caller at the tagged commit, so the recipe stays right when the pin moves.
+
+Releases signed whilst this repository was called `accounting-review-pipeline`
+carry that name, so a check by the new name refuses them. The recipe pins the owner
+and the tagged commit instead, which the rename does not change:
 
 ```bash
 tag=elizabeth-anne-alexander/v1.0.0
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 version="${tag#elizabeth-anne-alexander/v}"
 asset="elizabeth-anne-alexander-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -159,7 +163,7 @@ policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/.github/workflows/release-elizabeth-anne-alexander.yml?ref=$release_commit" \
   | sed -n 's#.*release-policy/\.github/workflows/release-binary\.yml@\([0-9a-f]\{40\}\).*#\1#p')"
 test -n "$policy_sha"
-pins=(--repo "$repo" --source-ref "refs/tags/$tag" --source-digest "$release_commit"
+pins=(--owner ryanduguid --source-ref "refs/tags/$tag" --source-digest "$release_commit"
       --signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml
       --signer-digest "$policy_sha")
 gh release download "$tag" -R "$repo" --pattern SHA256SUMS --pattern "$asset"
@@ -188,7 +192,7 @@ Standalone releases through `v0.2.1` were published from the `xero-ledger-review
 repository, which was retired in September 2026; `v0.2.1` remains on
 [PyPI](https://pypi.org/project/elizabeth-anne-alexander/#history).
 Maintained releases starting with `elizabeth-anne-alexander/v0.2.2` use the
-[Accounting Review Pipeline release history](https://github.com/ryanduguid/accounting-review-pipeline/releases).
+[MonthEndgame release history](https://github.com/ryanduguid/MonthEndgame/releases).
 A separate changelog is intentionally not maintained. The failed standalone
 `v0.2.0` tag remains historical and must not be moved or reused.
 
@@ -201,7 +205,7 @@ The Python releases were built by GitHub Actions from an annotated tag on the ex
 3. From an operator session authenticated with repository Administration read access, run:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`. The Actions `GITHUB_TOKEN` cannot be granted repository Administration read access, so the tag workflow cannot perform this preflight itself.
@@ -246,8 +250,9 @@ gh release verify-asset "$tag" "$wheel" -R "$repo"
 The `v0.2.1` certificate retains the repository's historical
 `xero-ai-review-gateway` source identity, so its attestation checks are
 owner-scoped and then bound to the exact source digest, source ref, workflow
-and signer digest. Releases cut after the rename and shared Python-policy
-migration use the current repository identity and hardened policy digest.
+and signer digest. Releases cut after that earlier rename and the shared
+Python-policy migration carry the `accounting-review-pipeline` identity and the
+hardened policy digest.
 
 ### Namespaced Python release verification
 
@@ -255,7 +260,7 @@ Download and verify the last Python release:
 
 ```bash
 tag=elizabeth-anne-alexander/v0.2.6
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 version="${tag#elizabeth-anne-alexander/v}"
 wheel="elizabeth_anne_alexander-${version}-py3-none-any.whl"
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -267,12 +272,12 @@ test -n "$policy_sha"
 gh release download "$tag" -R "$repo" --dir "release-$tag"
 cd "release-$tag"
 sha256sum --check SHA256SUMS
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \
   --signer-workflow ryanduguid/release-policy/.github/workflows/release-python.yml \
   --signer-digest "$policy_sha"
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --predicate-type https://spdx.dev/Document/v2.3 \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \

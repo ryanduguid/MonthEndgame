@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.99"
 description = "Local evidence schedules for reviewed grant allocations"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ryanduguid/accounting-review-pipeline"
+repository = "https://github.com/ryanduguid/MonthEndgame"
 readme = "README.md"
 publish = false
 

@@ -10,6 +10,7 @@ use std::{
     io::{self, Read},
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::OnceLock,
     time::{Duration, Instant},
 };
 
@@ -256,7 +257,7 @@ fn which_names(pathext: Option<String>) -> Vec<String> {
     names
 }
 
-fn git_executable() -> Option<PathBuf> {
+fn find_git_executable() -> Option<PathBuf> {
     let dirs = which_dirs(std::env::var_os("PATH")).into_iter();
     // An empty or relative entry resolves against the current directory, which may
     // hold someone else's files.
@@ -281,6 +282,11 @@ fn git_executable() -> Option<PathBuf> {
         }
     }
     None
+}
+
+fn git_executable() -> Option<PathBuf> {
+    static CACHED: OnceLock<Option<PathBuf>> = OnceLock::new();
+    CACHED.get_or_init(find_git_executable).clone()
 }
 
 fn git_argv(executable: &Path, subcommand: &[&str], name: &std::ffi::OsStr) -> String {
@@ -624,7 +630,7 @@ mod tests {
     #[test]
     fn a_record_that_cannot_be_read_is_refused() {
         let directory = tempfile::tempdir().unwrap();
-        let record = directory.path().join("record.json");
+        let record = resolve(directory.path()).unwrap().join("record.json");
         std::fs::write(&record, b"{}").unwrap();
         let _hook = crate::faults::install(crate::faults::failing("record_read"));
         assert_eq!(record_read(&record).unwrap_err(), "injected");
@@ -720,7 +726,13 @@ mod tests {
         } else {
             let dirs = which_dirs(Some(OsString::from("/a::/b")));
             assert_eq!(dirs, ["/a", "", "/b"].map(PathBuf::from));
-            // glibc's CS_PATH, which os.confstr returns.
+            // POSIX CS_PATH returned by confstr(3): macOS includes sbin and lists /usr/bin first.
+            #[cfg(target_os = "macos")]
+            assert_eq!(
+                which_dirs(None),
+                ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map(PathBuf::from)
+            );
+            #[cfg(not(target_os = "macos"))]
             assert_eq!(which_dirs(None), ["/bin", "/usr/bin"].map(PathBuf::from));
             assert_eq!(which_names(Some(".EXE".into())), ["git"]);
         }

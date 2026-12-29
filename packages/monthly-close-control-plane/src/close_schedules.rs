@@ -8,7 +8,7 @@
 
 use crate::{
     Result, audit_log,
-    health_check::{CsvTable, parse_cents_strict},
+    health_check::{CsvTable, XERO_TB_V1_MARKERS, load_xero_tb_v1_rows, parse_cents_strict},
     isodate::{self, Date},
     pyjson::Json,
 };
@@ -135,17 +135,26 @@ fn build_tieout_item(
 }
 
 fn load_tb_map(tb_path: &Path) -> Result<BTreeMap<String, i128>> {
-    let tb = CsvTable::load(
+    let legacy = ["AccountCode", "ClosingBalance"];
+    let (tb, is_v1) = CsvTable::load_with_exact_alt(
         tb_path,
-        &["AccountCode", "ClosingBalance"],
+        &legacy,
+        &crate::loader::TB_COLUMNS,
+        &XERO_TB_V1_MARKERS,
         "trial balance CSV",
     )?;
     let mut tb_map = BTreeMap::new();
-    for (_, row) in tb.rows() {
-        let code = tb.cell(row, "AccountCode").to_string();
-        let bal = parse_cents_strict(tb.cell(row, "ClosingBalance"), "TB ClosingBalance")?;
-        if tb_map.insert(code.clone(), bal).is_some() {
-            return Err(format!("duplicate trial balance account code '{code}'"));
+    if is_v1 {
+        for row in load_xero_tb_v1_rows(&tb)? {
+            tb_map.insert(row.code.to_string(), row.closing);
+        }
+    } else {
+        for (_, row) in tb.rows() {
+            let code = tb.cell(row, "AccountCode").to_string();
+            let bal = parse_cents_strict(tb.cell(row, "ClosingBalance"), "TB ClosingBalance")?;
+            if tb_map.insert(code.clone(), bal).is_some() {
+                return Err(format!("duplicate trial balance account code '{code}'"));
+            }
         }
     }
     Ok(tb_map)
@@ -252,6 +261,18 @@ pub struct BankPrepInput<'a> {
 }
 
 fn match_lines(stmt: &[BankLine], led: &[BankLine]) -> (Vec<bool>, Vec<bool>, Vec<(usize, usize)>) {
+    // For short statements, scanning costs less than indexing a large ledger.
+    if stmt.len() <= 8 {
+        scan_matches(stmt, led)
+    } else {
+        indexed_matches(stmt, led)
+    }
+}
+
+fn scan_matches(
+    stmt: &[BankLine],
+    led: &[BankLine],
+) -> (Vec<bool>, Vec<bool>, Vec<(usize, usize)>) {
     let mut stmt_used = vec![false; stmt.len()];
     let mut led_used = vec![false; led.len()];
     let mut matched = Vec::new();
@@ -282,6 +303,76 @@ fn match_lines(stmt: &[BankLine], led: &[BankLine]) -> (Vec<bool>, Vec<bool>, Ve
             stmt_used[si] = true;
             led_used[li] = true;
             matched.push((si, li));
+        }
+    }
+    (stmt_used, led_used, matched)
+}
+
+fn reference_index(led: &[BankLine]) -> BTreeMap<(i128, &str), Vec<usize>> {
+    // Push in reverse so popping always takes the earliest eligible ledger row.
+    let mut by_reference: BTreeMap<_, Vec<usize>> = BTreeMap::new();
+    for (li, l) in led.iter().enumerate().rev() {
+        if !l.reference.is_empty() {
+            let key = (l.amount_cents, l.reference.as_str());
+            by_reference.entry(key).or_default().push(li);
+        }
+    }
+    by_reference
+}
+
+fn indexed_matches(
+    stmt: &[BankLine],
+    led: &[BankLine],
+) -> (Vec<bool>, Vec<bool>, Vec<(usize, usize)>) {
+    let mut stmt_used = vec![false; stmt.len()];
+    let mut led_used = vec![false; led.len()];
+    let mut matched = Vec::new();
+    let max_matches = stmt.len().min(led.len());
+    if max_matches == 0 {
+        return (stmt_used, led_used, matched);
+    }
+    let mut by_reference = reference_index(led);
+    for (si, s) in stmt.iter().enumerate() {
+        let key = (s.amount_cents, s.reference.as_str());
+        if let Some(li) = by_reference.get_mut(&key).and_then(Vec::pop) {
+            stmt_used[si] = true;
+            led_used[li] = true;
+            matched.push((si, li));
+        }
+    }
+    if matched.len() == max_matches {
+        return (stmt_used, led_used, matched);
+    }
+    drop(by_reference);
+
+    // Only unmatched rows qualify. Blank ledger references are in both lists,
+    // so skip any rows already taken through the other list.
+    let mut by_date: BTreeMap<_, (Vec<usize>, Vec<usize>)> = BTreeMap::new();
+    for (li, l) in led.iter().enumerate().rev() {
+        if !led_used[li] {
+            let (all, blank) = by_date.entry((l.amount_cents, l.date)).or_default();
+            all.push(li);
+            if l.reference.is_empty() {
+                blank.push(li);
+            }
+        }
+    }
+    for (si, s) in stmt.iter().enumerate() {
+        if stmt_used[si] {
+            continue;
+        }
+        let Some((all, blank)) = by_date.get_mut(&(s.amount_cents, s.date)) else {
+            continue;
+        };
+        let rows = if s.reference.is_empty() { all } else { blank };
+        while let Some(li) = rows.pop() {
+            if led_used[li] {
+                continue;
+            }
+            stmt_used[si] = true;
+            led_used[li] = true;
+            matched.push((si, li));
+            break;
         }
     }
     (stmt_used, led_used, matched)
@@ -357,7 +448,8 @@ pub fn bank_prep(input: &BankPrepInput<'_>) -> Result<Json> {
     let (status, signoff_allowed) = if m.stmt_eq_var != 0 || m.led_eq_var != 0 || m.unexplained != 0
     {
         ("BLOCKED", false)
-    } else if !stmt_only.is_empty() {
+    } else if !stmt_only.is_empty() || m.opening_diff != 0 {
+        // The unexplained difference leaves out the opening one, so it is checked here.
         ("REVIEW", false)
     } else {
         ("PASS", true)
@@ -477,7 +569,7 @@ mod tests {
     }
 
     #[test]
-    fn bank_prep_handles_opening_reconciling_diff() {
+    fn bank_prep_needs_review_when_opening_balances_differ() {
         let dir = TempDir::new();
         let (stmt, led) = (dir.join("stmt.csv"), dir.join("led.csv"));
         fs::write(
@@ -486,33 +578,36 @@ mod tests {
         )
         .unwrap();
         fs::write(&led, "Date,Reference,Amount\n2026-10-01,DEP1,500.00\n2026-10-02,,-100.00\n2026-10-03,CHQ9,-50.00\n").unwrap();
-        let pass = bank_prep(&BankPrepInput {
-            statement_path: &stmt,
-            ledger_path: &led,
-            opening_statement_cents: 102_000,
-            closing_statement_cents: 142_000,
-            opening_ledger_cents: 100_000,
-            closing_ledger_cents: 135_000,
-            hash_key: Some(b"test-hash-key-material-32-bytes!"),
-        })
-        .unwrap();
-        assert!(
-            pass.at("status").is_str("PASS") && pass.at("signoff_allowed").as_bool() == Some(true)
-        );
-        assert_eq!(
-            pass.at("opening_reconciling_difference_cents")
-                .as_plain_int(),
-            Some(&2000.into())
-        );
-        assert_eq!(
-            pass.at("unexplained_difference_cents").as_plain_int(),
-            Some(&0.into())
-        );
+        // The same lines each time, with an unpresented payment that may still pass.
+        for (opening, closing, difference, status) in [
+            (100_000, 140_000, 0, "PASS"),
+            (102_000, 142_000, 2_000, "REVIEW"),
+            (98_000, 138_000, -2_000, "REVIEW"),
+        ] {
+            let out = bank_prep(&BankPrepInput {
+                statement_path: &stmt,
+                ledger_path: &led,
+                opening_statement_cents: opening,
+                closing_statement_cents: closing,
+                opening_ledger_cents: 100_000,
+                closing_ledger_cents: 135_000,
+                hash_key: Some(b"test-hash-key-material-32-bytes!"),
+            })
+            .unwrap();
+            assert!(out.at("status").is_str(status), "{difference}: {out:?}");
+            assert_eq!(out.at("signoff_allowed").as_bool(), Some(status == "PASS"));
+            for (field, cents) in [
+                ("opening_reconciling_difference_cents", difference),
+                ("unexplained_difference_cents", 0),
+            ] {
+                assert_eq!(out.at(field).as_plain_int(), Some(&cents.into()));
+            }
+        }
         let blk = bank_prep(&BankPrepInput {
             statement_path: &stmt,
             ledger_path: &led,
-            opening_statement_cents: 100_000,
-            closing_statement_cents: 140_100,
+            opening_statement_cents: 102_000,
+            closing_statement_cents: 142_100,
             opening_ledger_cents: 100_000,
             closing_ledger_cents: 135_000,
             hash_key: None,
@@ -567,5 +662,100 @@ mod tests {
             })
             .is_err()
         );
+    }
+
+    #[test]
+    fn indexed_bank_matches_follow_both_passes_in_file_order() {
+        let lines = |entries: [(&str, u32, i128); 8]| {
+            entries.map(|(reference, day, amount_cents)| BankLine {
+                row_num: 0,
+                date: Date {
+                    year: 2026,
+                    month: 1,
+                    day,
+                },
+                reference: reference.to_owned(),
+                amount_cents,
+            })
+        };
+        let stmt = lines([
+            ("", 1, 1),
+            ("A", 2, 1),
+            ("B", 1, 1),
+            ("", 1, 1),
+            ("A", 1, 1),
+            ("C", 1, 1),
+            ("", 2, -1),
+            ("", 1, 1),
+        ]);
+        let led = lines([
+            ("A", 1, 1),
+            ("", 1, 1),
+            ("X", 1, 1),
+            ("", 1, 1),
+            ("A", 2, 1),
+            ("", 2, -1),
+            ("Y", 1, 1),
+            ("", 2, 1),
+        ]);
+        for n in 0..=stmt.len() {
+            for m in 0..=led.len() {
+                assert_eq!(
+                    indexed_matches(&stmt[..n], &led[..m]),
+                    scan_matches(&stmt[..n], &led[..m]),
+                    "{n}/{m}"
+                );
+            }
+        }
+        assert_eq!(
+            match_lines(&stmt, &led).2,
+            [(1, 0), (4, 4), (0, 1), (2, 3), (3, 2), (6, 5), (7, 6)]
+        );
+        let mut nine = stmt.to_vec();
+        nine.push(led[2].clone());
+        assert_eq!(match_lines(&nine, &led), scan_matches(&nine, &led));
+    }
+
+    #[test]
+    fn schedule_tieout_accepts_xero_tb_v1_contract_fixture() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../contracts/xero-trial-balance-v1/fixtures");
+        let dir = TempDir::new();
+        let sched = dir.join("sched.csv");
+        // passing.csv: 090 Business Bank Account YTDDebit 15234.50, 800 Trade Creditors YTDCredit 15234.50.
+        fs::write(
+            &sched,
+            "ScheduleType,AccountCode,OpeningBalance,Additions,Release,ClosingBalance\n\
+             prepaid_expenses,090,14034.50,1200.00,0.00,15234.50\n\
+             accruals,800,14034.50,1200.00,0.00,15234.50\n",
+        )
+        .unwrap();
+        let out = schedule_tieout(&sched, &fixtures.join("passing.csv"), None).unwrap();
+        assert!(out.at("status").is_str("PASS"), "{out:?}");
+        assert_eq!(out.at("variances_count").as_plain_int(), Some(&0.into()));
+
+        // Legacy 6-column health-check TB (carrying AccountName/Debit/Credit) remains supported.
+        let legacy6 = dir.join("legacy6.csv");
+        fs::write(
+            &legacy6,
+            "AccountCode,AccountName,OpeningBalance,Debit,Credit,ClosingBalance\n\
+             090,Business Bank Account,14034.50,1200.00,0.00,15234.50\n\
+             800,Trade Creditors,-14034.50,0.00,1200.00,-15234.50\n",
+        )
+        .unwrap();
+        let legacy_out = schedule_tieout(&sched, &legacy6, None).unwrap();
+        assert!(legacy_out.at("status").is_str("PASS"), "{legacy_out:?}");
+
+        // Contract failing fixtures and hybrid headers are rejected.
+        assert!(schedule_tieout(&sched, &fixtures.join("failing_movement.csv"), None).is_err());
+        assert!(schedule_tieout(&sched, &fixtures.join("failing_ytd.csv"), None).is_err());
+        let hybrid = dir.join("hybrid.csv");
+        fs::write(
+            &hybrid,
+            "ReportDate,Tenant,Section,AccountID,AccountName,AccountCode,Debit,Credit,YTDDebit,YTDCredit,ClosingBalance\n\
+             2026-06-30,Demo,Assets,id-1,Bank,090,0,0,10,0,10\n",
+        )
+        .unwrap();
+        assert!(schedule_tieout(&sched, &hybrid, None).is_err());
     }
 }

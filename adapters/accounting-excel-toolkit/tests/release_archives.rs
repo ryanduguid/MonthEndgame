@@ -93,7 +93,7 @@ fn release_guide_verifies_spdx_for_both_archives() {
         ]
     );
     Source::new("the guide's archive loop", &found[2]).has_all(&[
-        "gh attestation verify \"$archive\" -R \"$repo\"",
+        "gh attestation verify \"$archive\" --owner ryanduguid",
         "--predicate-type https://spdx.dev/Document/v2.3",
         "--source-digest \"$release_commit\"",
         "--source-ref \"refs/tags/$tag\"",

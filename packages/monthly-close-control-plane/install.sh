@@ -11,12 +11,15 @@
 
 set -eu
 
-DEFAULT_VERSION="2.0.0"
-REPO="ryanduguid/accounting-review-pipeline"
+DEFAULT_VERSION="2.2.0"
+REPO="ryanduguid/MonthEndgame"
+# A signature keeps the repository name of its day, so provenance is matched on the ID.
+REPO_ID="1327342413"
 TAG_PREFIX="monthly-close-control-plane"
 ASSET_STEM="monthly-close-control-plane"
 BINARY_NAME="close-control"
 SIGNER_WORKFLOW="ryanduguid/release-policy/.github/workflows/release-binary.yml"
+SIGNED_REPO_IDS="[.[].verificationResult.signature.certificate.sourceRepositoryIdentifier]|unique|.[]"
 
 VERSION="$DEFAULT_VERSION"
 INSTALL_DIR=""
@@ -422,7 +425,7 @@ verify_attestations() {
 
     for target_file in "$sums_path" "$archive_path"; do
         set -- attestation verify "$target_file" \
-            --repo "$REPO" \
+            --owner "${REPO%%/*}" \
             --source-ref "refs/tags/${tag}" \
             --signer-workflow "$SIGNER_WORKFLOW"
         if [ -n "$SOURCE_DIGEST" ]; then
@@ -431,7 +434,10 @@ verify_attestations() {
         if [ -n "$SIGNER_DIGEST" ]; then
             set -- "$@" --signer-digest "$SIGNER_DIGEST"
         fi
-        gh "$@" || die "GitHub attestation verification failed for $(basename -- "$target_file")."
+        signed_by="$(gh "$@" --format json --jq "$SIGNED_REPO_IDS")" \
+            || die "GitHub attestation verification failed for $(basename -- "$target_file")."
+        [ "$signed_by" = "$REPO_ID" ] \
+            || die "GitHub attestation for $(basename -- "$target_file") names another repository."
     done
 }
 

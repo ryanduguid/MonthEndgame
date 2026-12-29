@@ -3,12 +3,12 @@
 > Local pseudonymisation of Australian client data in Markdown, so a document can go to an external model without its identifiers. Fails closed; pseudonymised data is still personal information.
 
 ## Package overview
-- **Repository**: https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/evatt
+- **Repository**: https://github.com/ryanduguid/MonthEndgame/tree/main/packages/evatt
 - **Distribution name**: `evatt`
 - **Runtime**: standalone Rust binary; no Python import or installed Python
 - **CLI command**: `evatt`, with the subcommands `redact`, `restore`, `verify`, `disclosure-record`, `disclosure-check` and `hook`
 - **Domain**: Local pseudonymisation of Australian client data in markdown, so a document can be handed to an external model without the identifiers in it.
-- **Release state**: 1.0.0 is an unreleased Rust binary. Build with `cargo build --locked --release`; there is no release caller until a Rust release path is approved. The prior Python release is 0.2.0 and was never on PyPI.
+- **Release state**: 1.0.1 is a standalone Rust binary with the GitHub release caller `release-evatt.yml` (`crate-registry: none`; nothing is published to crates.io or PyPI). Build with `cargo build --locked --release`. The prior Python release is 0.2.0 and was never on PyPI.
 
 
 ## Core modules

@@ -55,8 +55,9 @@ pub fn splitroot(p: &str) -> (&str, &str, &str) {
     }
 }
 
+/// `str(Path(path))`: separators collapsed and `.` parts dropped, `..` kept.
 /// `str(PurePath(path))`: `_parse_path` then `_format_parsed_parts`.
-fn parse_and_format(path: &str) -> String {
+pub fn display(path: &str) -> String {
     if path.is_empty() {
         return ".".into();
     }
@@ -85,11 +86,6 @@ fn parse_and_format(path: &str) -> String {
         tail.join(&sep)
     };
     if text.is_empty() { ".".into() } else { text }
-}
-
-/// `str(Path(raw))`: separators collapsed and `.` parts dropped, `..` kept.
-pub fn display(raw: &str) -> String {
-    parse_and_format(raw)
 }
 
 /// `os.fsdecode` of an OS string as Python holds it: undecodable bytes (Unix)
@@ -156,22 +152,6 @@ pub fn encode_os(text: &str) -> OsString {
 /// `str(path)` for a path Rust holds: the inverse of `encode_os`.
 pub fn text(path: &Path) -> String {
     decode_os(path.as_os_str())
-}
-
-/// Is the path absolute in `pathlib`'s sense (POSIX root, or Windows drive and root, or UNC)?
-pub fn is_absolute(raw: &str) -> bool {
-    Path::new(raw).is_absolute()
-}
-
-/// Does the path carry an anchor (drive or root), so that `root / path` discards `root`?
-pub fn has_anchor(raw: &str) -> bool {
-    if cfg!(windows) {
-        let text = raw.replace('/', "\\");
-        let (drive, root, _) = splitroot(&text);
-        !drive.is_empty() || !root.is_empty()
-    } else {
-        raw.starts_with('/')
-    }
 }
 
 #[derive(Debug)]
@@ -532,33 +512,6 @@ mod tests {
     impl Drop for Scratch {
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).unwrap();
-        }
-    }
-
-    #[test]
-    fn native_anchors_distinguish_absolute_and_rooted_names() {
-        let cases = if cfg!(windows) {
-            vec![
-                (r"C:\review\tb.csv", true, true),
-                (r"C:review\tb.csv", false, true),
-                (r"\review\tb.csv", false, true),
-                (r"\\server\share\tb.csv", true, true),
-                ("review/tb.csv", false, false),
-                ("", false, false),
-            ]
-        } else {
-            vec![
-                ("/review/tb.csv", true, true),
-                ("//server/share/tb.csv", true, true),
-                ("C:review/tb.csv", false, false),
-                (r"\review\tb.csv", false, false),
-                ("review/tb.csv", false, false),
-                ("", false, false),
-            ]
-        };
-        for (path, absolute, anchored) in cases {
-            assert_eq!(is_absolute(path), absolute, "{path:?}");
-            assert_eq!(has_anchor(path), anchored, "{path:?}");
         }
     }
 

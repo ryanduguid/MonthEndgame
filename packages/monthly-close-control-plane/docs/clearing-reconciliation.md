@@ -69,11 +69,17 @@ cargo run --locked --release --bin close-control -- reconcile --transactions exa
 Exit 2 is the expected REVIEW result. Open the generated `review.html` and
 `suggestions.csv`. The HTML needs no server, scripts or internet connection.
 
-Suggestions group all items with an identical, non-empty reference only when the
-group has 2 to 20 items and sums exactly to zero. Amount alone never produces a match.
-Repeated references are not proof of a relationship; examine the source evidence.
-Large groups, partial reference groups and different references require manual
-selection. The tool does not search arbitrary combinations or split a transaction.
+Suggestions check items with an identical, non-empty reference when the bucket
+has 2 to 20 ungrouped outstanding items. If the whole bucket sums exactly to
+zero, it is suggested as one group. Otherwise, exact-zero proper subgroups of
+2 or more items are suggested in canonical `(size, id)` order, up to 64
+subgroup suggestions per run (setting `suggestions_truncated` in
+`reconciliation.json` if more exist). Overlapping competing subgroups stay in
+`reconciliation.json` and `review.html` and are omitted from `suggestions.csv`
+so each transaction ID still appears at most once in the decisions file. Amount
+alone never produces a match. Repeated references are not proof of a
+relationship; examine the source evidence. Buckets above 20 items, cross-reference
+groups and split transactions require manual selection.
 
 In the decisions CSV:
 

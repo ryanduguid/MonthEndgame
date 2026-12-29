@@ -15,7 +15,7 @@ directory with no privilege escalation.
 
 [CmdletBinding()]
 param(
-    [string]$Version = "2.0.0",
+    [string]$Version = "2.2.0",
     [string]$InstallDir,
     [switch]$VerifyAttestation,
     [string]$SourceDigest,
@@ -29,12 +29,15 @@ if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction Sile
     $PSNativeCommandUseErrorActionPreference = $false
 }
 
-$script:Repo = "ryanduguid/accounting-review-pipeline"
+$script:Repo = "ryanduguid/MonthEndgame"
+# A signature keeps the repository name of its day, so provenance is matched on the ID.
+$script:RepoId = "1327342413"
 $script:TagPrefix = "monthly-close-control-plane"
 $script:AssetStem = "monthly-close-control-plane"
 $script:BinaryName = "close-control.exe"
 $script:BinaryIdentity = "close-control"
 $script:SignerWorkflow = "ryanduguid/release-policy/.github/workflows/release-binary.yml"
+$script:SignedRepoIds = "[.[].verificationResult.signature.certificate.sourceRepositoryIdentifier]|unique|.[]"
 
 function Assert-StrictVersion {
     param([Parameter(Mandatory = $true)][string]$Value)
@@ -360,9 +363,10 @@ function Invoke-AttestationVerification {
     foreach ($targetFile in $Paths) {
         $ghArgs = @(
             "attestation", "verify", $targetFile,
-            "--repo", $script:Repo,
+            "--owner", $script:Repo.Split("/")[0],
             "--source-ref", "refs/tags/$tag",
-            "--signer-workflow", $script:SignerWorkflow
+            "--signer-workflow", $script:SignerWorkflow,
+            "--format", "json", "--jq", $script:SignedRepoIds
         )
         if (-not [string]::IsNullOrEmpty($PinSourceDigest)) {
             $ghArgs += @("--source-digest", $PinSourceDigest.ToLowerInvariant())
@@ -373,7 +377,7 @@ function Invoke-AttestationVerification {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
         try {
-            & $ghCmd.Source @ghArgs
+            $signedBy = @(& $ghCmd.Source @ghArgs) -join " "
             $ghExit = $LASTEXITCODE
         }
         finally {
@@ -381,6 +385,9 @@ function Invoke-AttestationVerification {
         }
         if ($ghExit -ne 0) {
             throw "GitHub attestation verification failed for '$([System.IO.Path]::GetFileName($targetFile))'."
+        }
+        if ($signedBy -cne $script:RepoId) {
+            throw "GitHub attestation for '$([System.IO.Path]::GetFileName($targetFile))' names another repository."
         }
     }
 }

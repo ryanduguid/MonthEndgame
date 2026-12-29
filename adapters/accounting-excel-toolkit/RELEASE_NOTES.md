@@ -1,3 +1,11 @@
+# v1.1.1
+
+Power Query now buffers the aged receivables and payables tables before filtering.
+The CSV queries also avoid parsing each ordinary row separately. In Excel, the
+reconciliation macro reads and writes ranges in blocks instead of cell by cell.
+
+Replace the queries and VBA module you use from the verified source archive.
+
 # v1.1.0
 
 Released 18 December 2026.

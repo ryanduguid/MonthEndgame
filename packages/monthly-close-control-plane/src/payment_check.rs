@@ -293,83 +293,10 @@ fn push_acct_token(set: &mut BTreeSet<String>, raw_acct: &str) {
     set.insert(norm);
 }
 
-type TokenBucket = HashMap<Box<[u8]>, usize>;
-
-struct SecretIndex {
-    tokens: Vec<String>,
-    buckets: Vec<(usize, TokenBucket)>,
-    min_len: usize,
-    has_star: bool,
-}
-
-impl SecretIndex {
-    fn new(raw_tokens: Vec<String>) -> Self {
-        let mut tokens = Vec::with_capacity(raw_tokens.len());
-        let mut by_len: BTreeMap<usize, TokenBucket> = BTreeMap::new();
-        let mut has_star = false;
-        for tok in raw_tokens {
-            let lower = tok.to_ascii_lowercase();
-            let idx = tokens.len();
-            if !lower.is_empty() && lower.is_ascii() {
-                has_star |= lower.contains('*');
-                by_len
-                    .entry(lower.len())
-                    .or_default()
-                    .entry(Box::from(lower.as_bytes()))
-                    .or_insert(idx);
-            }
-            tokens.push(lower);
-        }
-        let buckets: Vec<_> = by_len.into_iter().rev().collect();
-        let min_len = buckets.last().map_or(usize::MAX, |(len, _)| *len);
-        Self {
-            tokens,
-            buckets,
-            min_len,
-            has_star,
-        }
-    }
-
-    fn matching_indices(&self, raw: &str) -> Vec<usize> {
-        if raw.len() < self.min_len {
-            return Vec::new();
-        }
-        let lower = raw.to_ascii_lowercase();
-        let bytes = lower.as_bytes();
-        let active_buckets = self
-            .buckets
-            .iter()
-            .filter(|(len, _)| *len <= bytes.len())
-            .count();
-        let mut hits = Vec::new();
-        if active_buckets * 2 < self.tokens.len() || bytes.len() <= 1024 {
-            for (len, map) in &self.buckets {
-                if *len > bytes.len() {
-                    continue;
-                }
-                for window in bytes.windows(*len) {
-                    if let Some(&idx) = map.get(window) {
-                        hits.push(idx);
-                    }
-                }
-            }
-            hits.sort_unstable();
-            hits.dedup();
-        } else {
-            for (idx, tok) in self.tokens.iter().enumerate() {
-                if !tok.is_empty() && tok.is_ascii() && lower.contains(tok.as_str()) {
-                    hits.push(idx);
-                }
-            }
-        }
-        hits
-    }
-}
-
 fn collect_sensitive_tokens(
     aba: &AbaFile,
     baseline: &BTreeMap<String, BaselineEntry>,
-) -> SecretIndex {
+) -> Vec<String> {
     let mut set = BTreeSet::new();
     for d in &aba.details {
         push_bsb_tokens(&mut set, &d.bsb);
@@ -384,7 +311,7 @@ fn collect_sensitive_tokens(
     }
     let mut tokens: Vec<String> = set.into_iter().collect();
     tokens.sort_by_key(|s| std::cmp::Reverse(s.len()));
-    SecretIndex::new(tokens)
+    tokens
 }
 
 fn has_whitespace_boundary(text: &str, start: usize, end: usize) -> bool {
@@ -414,21 +341,10 @@ fn replace_ascii_ci(text: &str, needle: &str) -> String {
     out
 }
 
-fn scrub_text(raw: &str, secrets: &SecretIndex) -> String {
-    if secrets.has_star {
-        let mut cleaned = raw.to_string();
-        for secret in &secrets.tokens {
-            cleaned = replace_ascii_ci(&cleaned, secret);
-        }
-        return redact::credentials(&cleaned);
-    }
-    let hits = secrets.matching_indices(raw);
-    if hits.is_empty() {
-        return redact::credentials(raw);
-    }
+fn scrub_text(raw: &str, secrets: &[String]) -> String {
     let mut cleaned = raw.to_string();
-    for idx in hits {
-        cleaned = replace_ascii_ci(&cleaned, &secrets.tokens[idx]);
+    for secret in secrets {
+        cleaned = replace_ascii_ci(&cleaned, secret);
     }
     redact::credentials(&cleaned)
 }
@@ -1192,7 +1108,7 @@ struct EvalCtx<'a> {
     baseline_sha256: &'a str,
     batch_date_ord: i32,
     as_of_utc_secs: i64,
-    secrets: &'a SecretIndex,
+    secrets: &'a [String],
 }
 
 fn hold_reason(baseline_status: &str, cb_status: &str) -> String {
@@ -1370,7 +1286,7 @@ fn normalise_lodgement_ref(raw: &str) -> String {
 
 fn collect_exact_duplicates(
     details: &[AbaDetail],
-    secrets: &SecretIndex,
+    secrets: &[String],
     flags: &mut Vec<DuplicateFlag>,
 ) -> BTreeSet<Vec<usize>> {
     let mut exact_groups: BTreeMap<(bool, &str, &str, i64, String), Vec<&AbaDetail>> =
@@ -1411,7 +1327,7 @@ fn collect_exact_duplicates(
 
 fn collect_supplier_duplicates(
     details: &[AbaDetail],
-    secrets: &SecretIndex,
+    secrets: &[String],
     exact_sets: &BTreeSet<Vec<usize>>,
     flags: &mut Vec<DuplicateFlag>,
 ) {
@@ -1445,7 +1361,7 @@ fn collect_supplier_duplicates(
     }
 }
 
-fn detect_duplicates(details: &[AbaDetail], secrets: &SecretIndex) -> Vec<DuplicateFlag> {
+fn detect_duplicates(details: &[AbaDetail], secrets: &[String]) -> Vec<DuplicateFlag> {
     let mut flags = Vec::new();
     let exact_sets = collect_exact_duplicates(details, secrets, &mut flags);
     collect_supplier_duplicates(details, secrets, &exact_sets, &mut flags);
@@ -1484,7 +1400,7 @@ fn set_record_callback_fields(obj: &mut Json, ev: &RecordEvaluation) {
     }
 }
 
-fn record_to_json(ev: &RecordEvaluation, secrets: &SecretIndex) -> Json {
+fn record_to_json(ev: &RecordEvaluation, secrets: &[String]) -> Json {
     let d = &ev.detail;
     let dir = if d.is_credit { "credit" } else { "debit" };
     let mut obj = Json::object([
@@ -1551,7 +1467,7 @@ fn attach_callback_finding_fields(obj: &mut Json, ev: &RecordEvaluation) {
     }
 }
 
-fn push_gate_finding(ev: &RecordEvaluation, secrets: &SecretIndex, out: &mut Vec<Json>) {
+fn push_gate_finding(ev: &RecordEvaluation, secrets: &[String], out: &mut Vec<Json>) {
     if ev.gate_status == GateStatus::VerifiedBaseline && ev.identity_warning.is_none() {
         return;
     }
@@ -1616,7 +1532,7 @@ fn push_dup_finding(dup: &DuplicateFlag, out: &mut Vec<Json>) {
 fn build_findings(
     evals: &[RecordEvaluation],
     dups: &[DuplicateFlag],
-    secrets: &SecretIndex,
+    secrets: &[String],
 ) -> Vec<Json> {
     let mut out = Vec::new();
     for ev in evals {
@@ -1628,7 +1544,7 @@ fn build_findings(
     out
 }
 
-fn header_to_json(h: &AbaHeader, secrets: &SecretIndex) -> Json {
+fn header_to_json(h: &AbaHeader, secrets: &[String]) -> Json {
     Json::object([
         (
             "reel_sequence",
@@ -1793,7 +1709,7 @@ fn render_markdown(
     aba: &AbaFile,
     evals: &[RecordEvaluation],
     dups: &[DuplicateFlag],
-    secrets: &SecretIndex,
+    secrets: &[String],
 ) -> String {
     let mut md = String::new();
     let _ = writeln!(md, "# ABA Payment Check Workpaper\n");
@@ -1855,7 +1771,7 @@ fn render_md_warnings(md: &mut String, evals: &[RecordEvaluation]) {
     );
 }
 
-fn render_md_table(md: &mut String, evals: &[RecordEvaluation], secrets: &SecretIndex) {
+fn render_md_table(md: &mut String, evals: &[RecordEvaluation], secrets: &[String]) {
     let _ = writeln!(md, "## Payment Detail Verification\n");
     let _ = writeln!(
         md,
@@ -1908,7 +1824,7 @@ fn render_md_findings(
     md: &mut String,
     evals: &[RecordEvaluation],
     dups: &[DuplicateFlag],
-    secrets: &SecretIndex,
+    secrets: &[String],
 ) {
     let _ = writeln!(md, "## Findings and Review Flags\n");
     let mut any = false;
@@ -2022,7 +1938,7 @@ fn assemble_output(
     aba: &AbaFile,
     evals: &[RecordEvaluation],
     dups: &[DuplicateFlag],
-    secrets: &SecretIndex,
+    secrets: &[String],
 ) -> PaymentCheckOutput {
     let (summary_json, hold_active, has_review) = build_summary(evals, dups);
     let status = if hold_active {
@@ -4029,99 +3945,39 @@ mod tests {
         );
     }
 
-    fn naive_scrub(raw: &str, tokens: &[String]) -> String {
-        let mut cleaned = raw.to_string();
-        for tok in tokens {
-            cleaned = replace_ascii_ci(&cleaned, tok);
-        }
-        redact::credentials(&cleaned)
-    }
-
-    #[test]
-    fn secret_index_matches_naive_scrub_across_overlaps_utf8_and_stars() {
-        let (bsb, bsb_plain, acct) = (
-            syn_bsb("062", "000"),
-            syn_acct("062", "000"),
-            syn_acct("100", "200"),
-        );
-        let bsb_tokens = [bsb.as_str(), bsb_plain.as_str(), acct.as_str()];
-        let utf8_text = format!("é {bsb} café {acct} {bsb_plain}");
-        let cases: &[(&[&str], &str)] = &[
-            (&["2345", "123"], "12345"),
-            (&["1234", "2345"], "12345"),
-            (&bsb_tokens, &utf8_text),
-            (&["123456"], "ab"),
-            (&["abcd", "**e"], "abcde"),
-            (&["abc-12", "bc-1"], "ABC-12 and BC-1"),
-            (&["", "café", "ab"], "café AB"),
-            (&[], bsb.as_str()),
-        ];
-        for &(raw_tokens, text) in cases {
-            let tokens: Vec<String> = raw_tokens.iter().map(|s| (*s).to_string()).collect();
-            let index = SecretIndex::new(tokens.clone());
-            assert_eq!(
-                scrub_text(text, &index),
-                naive_scrub(text, &tokens),
-                "{text}"
-            );
-        }
-        // Long text with many distinct lengths exercises the substring-scan branch.
-        let mut distinct: Vec<String> = (10..35).map(|n| "a".repeat(n)).collect();
-        distinct.reverse();
-        let long_text = format!("{} {} {}", "z".repeat(700), "A".repeat(20), "z".repeat(700));
-        let index = SecretIndex::new(distinct.clone());
-        assert_eq!(
-            scrub_text(&long_text, &index),
-            naive_scrub(&long_text, &distinct)
-        );
-    }
-
     fn naive_match_callback<'a>(
         detail: &AbaDetail,
         ctx: &EvalCtx<'a>,
     ) -> (&'static str, Option<&'a CallbackEntry>) {
-        let related: Vec<&CallbackEntry> = ctx
-            .callbacks
-            .iter()
-            .filter(|c| {
-                c.payee_key == detail.payee_key
-                    || c.destination_tuple_sha256 == detail.destination_tuple_sha256
-            })
-            .collect();
-        if related.iter().any(|c| c.revoked) {
-            return ("revoked", None);
-        }
-        let same_tuple = related
-            .iter()
-            .filter(|c| c.destination_tuple_sha256 == detail.destination_tuple_sha256)
-            .count();
-        if same_tuple > 1 {
-            return ("conflicting_callbacks", None);
-        }
+        let mut same_tuple = 0usize;
+        let mut same_payee = 0usize;
         let mut best: Option<(&'static str, u8)> = None;
         let mut verified: Option<&CallbackEntry> = None;
-        for cb in related
-            .iter()
-            .copied()
-            .filter(|c| c.payee_key == detail.payee_key)
-        {
-            match classify_callback(cb, detail, ctx) {
-                Ok(()) => verified = Some(cb),
-                Err((label, rank)) if best.is_none_or(|(_, r)| rank > r) => {
-                    best = Some((label, rank));
+        for cb in ctx.callbacks {
+            let tuple_hit = cb.destination_tuple_sha256 == detail.destination_tuple_sha256;
+            let payee_hit = cb.payee_key == detail.payee_key;
+            if !tuple_hit && !payee_hit {
+                continue;
+            }
+            if cb.revoked {
+                return ("revoked", None);
+            }
+            same_tuple += usize::from(tuple_hit);
+            if payee_hit {
+                same_payee += 1;
+                match classify_callback(cb, detail, ctx) {
+                    Ok(()) => verified = Some(cb),
+                    Err((label, rank)) if best.is_none_or(|(_, r)| rank > r) => {
+                        best = Some((label, rank));
+                    }
+                    Err(_) => {}
                 }
-                Err(_) => {}
             }
         }
+        if same_tuple > 1 || (verified.is_some() && same_payee > 1) {
+            return ("conflicting_callbacks", None);
+        }
         if let Some(cb) = verified {
-            if related
-                .iter()
-                .filter(|c| c.payee_key == detail.payee_key)
-                .count()
-                > 1
-            {
-                return ("conflicting_callbacks", None);
-            }
             return ("verified", Some(cb));
         }
         (best.map_or("none", |(label, _)| label), None)
@@ -4200,7 +4056,7 @@ mod tests {
     fn callback_index_matches_naive_scan_across_statuses_and_scale() {
         let cbs = parity_callbacks();
         let baseline = BTreeMap::new();
-        let secrets = SecretIndex::new(Vec::new());
+        let secrets: Vec<String> = Vec::new();
         let cb_idx = CallbackIndex::new(&cbs);
         let aba_sha = "1".repeat(64);
         let base_sha = "2".repeat(64);

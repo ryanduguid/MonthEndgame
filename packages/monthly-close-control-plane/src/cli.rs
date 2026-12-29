@@ -453,11 +453,11 @@ fn options(command: &str) -> Option<(&'static [&'static str], &'static [&'static
 }
 struct Arguments(BTreeMap<String, Vec<String>>);
 impl Arguments {
+    fn opt(&self, flag: &str) -> Option<&str> {
+        self.0.get(flag).and_then(|v| v.last()).map(String::as_str)
+    }
     fn raw(&self, flag: &str) -> &str {
-        self.0
-            .get(flag)
-            .and_then(|v| v.last())
-            .map_or("", String::as_str)
+        self.opt(flag).unwrap_or("")
     }
     fn literal(&self, flag: &str) -> Result<String> {
         PyStr::from_os_text(self.raw(flag))
@@ -1049,7 +1049,7 @@ fn load_optional_hmac_key(
         }
         return Ok(Some(trimmed.as_bytes().to_vec()));
     }
-    if let Some(var) = args.0.get(env_flag).and_then(|v| v.last()) {
+    if let Some(var) = args.opt(env_flag) {
         let val = std::env::var(var).map_err(|_| format!("{env_flag} '{var}' is not set"))?;
         if val.len() < 16 {
             return Err(format!("{env_flag} key must be at least 16 bytes"));
@@ -1069,12 +1069,31 @@ fn load_audit_key(args: &Arguments, fallback: Option<&[u8]>) -> Result<Vec<u8>> 
 }
 
 fn resolve_timestamp(args: &Arguments) -> Result<String> {
-    if let Some(ts) = args.0.get("--timestamp").and_then(|v| v.last()) {
+    if let Some(ts) = args.opt("--timestamp") {
         audit_log::validate_timestamp(ts)?;
-        Ok(ts.clone())
+        Ok(ts.to_owned())
     } else {
         Ok(audit_log::utc_now())
     }
+}
+
+fn audit_actor<'a>(args: &'a Arguments, known: Option<&'a str>) -> Result<&'a str> {
+    known
+        .or_else(|| args.opt("--actor-id"))
+        .ok_or_else(|| "--audit-log requires --actor-id or an authenticated principal".into())
+}
+
+/// Refuses a change that `--audit-log` could not record, before it is made.
+fn check_audit(args: &Arguments, key_fallback: Option<&[u8]>, actor: Option<&str>) -> Result<()> {
+    let Some(path) = args.optional_path("--audit-log") else {
+        return Ok(());
+    };
+    load_audit_key(args, key_fallback)
+        .and_then(|_| resolve_timestamp(args))
+        .and_then(|_| audit_actor(args, actor))
+        .and_then(|_| audit_log::open(&path))
+        .map(drop)
+        .map_err(|e| format!("nothing was changed and the audit log was not written: {e}"))
 }
 
 fn maybe_audit_bound(
@@ -1092,21 +1111,9 @@ fn maybe_audit_bound(
     let key = load_audit_key(args, key_fallback)?;
     let ts = resolve_timestamp(args)?;
     let entity = entity_override
-        .or_else(|| {
-            args.0
-                .get("--entity-id")
-                .and_then(|v| v.last())
-                .map(String::as_str)
-        })
+        .or_else(|| args.opt("--entity-id"))
         .ok_or("--audit-log requires --entity-id")?;
-    let actor = actor_override
-        .or_else(|| {
-            args.0
-                .get("--actor-id")
-                .and_then(|v| v.last())
-                .map(String::as_str)
-        })
-        .ok_or("--audit-log requires --actor-id or an authenticated principal")?;
+    let actor = audit_actor(args, actor_override)?;
     let event = audit_log::AuditEvent {
         timestamp: &ts,
         actor_hash: &audit_log::pseudonymise_principal(&key, actor),
@@ -1123,7 +1130,7 @@ fn maybe_audit(args: &Arguments, action: &str, record_ids: &[String], outcome: &
 }
 
 fn opt_i32(args: &Arguments, flag: &str, default: i32) -> Result<i32> {
-    match args.0.get(flag).and_then(|v| v.last()) {
+    match args.opt(flag) {
         Some(raw) => raw
             .parse::<i32>()
             .map_err(|_| format!("invalid integer for {flag}")),
@@ -1138,7 +1145,7 @@ fn run_health_check(args: &Arguments) -> Result<i32> {
     let account_classes = args.optional_path("--account-classes");
     let bank_summary = args.optional_path("--bank-summary");
     let parse_opt_date = |flag: &str| -> Result<Option<isodate::Date>> {
-        match args.0.get(flag).and_then(|v| v.last()) {
+        match args.opt(flag) {
             Some(raw) => {
                 Ok(Some(isodate::date_fromisoformat(raw).ok_or_else(|| {
                     format!("invalid {flag} date; expected YYYY-MM-DD")
@@ -1184,19 +1191,13 @@ fn run_health_check(args: &Arguments) -> Result<i32> {
 }
 
 fn req_opt<'a>(args: &'a Arguments, flag: &str) -> Result<&'a str> {
-    args.0
-        .get(flag)
-        .and_then(|v| v.last())
-        .map(String::as_str)
+    args.opt(flag)
         .ok_or_else(|| format!("missing required option {flag}"))
 }
 
 fn actor_token(args: &Arguments) -> Result<String> {
     exceptions::load_actor_token(
-        args.0
-            .get("--actor-token-env")
-            .and_then(|v| v.last())
-            .map(String::as_str),
+        args.opt("--actor-token-env"),
         args.optional_path("--actor-token-file").as_deref(),
     )
 }
@@ -1207,7 +1208,6 @@ fn run_exceptions_mutate(
     args: &Arguments,
     keyring: &exceptions::PrincipalKeyring,
 ) -> Result<(exceptions::ExceptionLedger, String, Vec<String>)> {
-    let opt = |f: &str| args.0.get(f).and_then(|v| v.last()).map(String::as_str);
     let token = actor_token(args)?;
     let expected: u64 = req_opt(args, "--expected-version")?
         .parse()
@@ -1224,10 +1224,10 @@ fn run_exceptions_mutate(
                 task_id: &task_id,
                 opaque_ref: req_opt(args, "--opaque-ref")?,
                 assignee_principal: req_opt(args, "--assignee")?,
-                reviewer_principal: opt("--reviewer"),
+                reviewer_principal: args.opt("--reviewer"),
                 source_ref: req_opt(args, "--source-ref")?,
-                proposed_treatment: opt("--treatment").unwrap_or(""),
-                rationale: opt("--rationale").unwrap_or(""),
+                proposed_treatment: args.opt("--treatment").unwrap_or(""),
+                rationale: args.opt("--rationale").unwrap_or(""),
                 decision_owner: req_opt(args, "--decision-owner")?,
                 requires_review: args.0.contains_key("--requires-review"),
             },
@@ -1318,6 +1318,7 @@ fn run_exceptions_write(ledger_path: &Path, action: &str, args: &Arguments) -> R
         let actor = Some("unauthenticated");
         refuse_exceptions(ledger_path, args, None, actor, &audit_action, err)
     })?;
+    check_audit(args, Some(keyring.hmac_key()), Some("unauthenticated"))?;
     match run_exceptions_mutate(ledger_path, action, args, &keyring) {
         Ok((ledger, actor, rec_ids)) => {
             maybe_audit_bound(
@@ -1348,36 +1349,42 @@ fn run_exceptions_write(ledger_path: &Path, action: &str, args: &Arguments) -> R
     }
 }
 
+fn init_exceptions(ledger_path: &Path, args: &Arguments, audit_action: &str) -> Result<i32> {
+    // A ledger that exists is refused below, and that refusal is logged.
+    if !ledger_path.exists() {
+        check_audit(args, None, None)?;
+    }
+    let ledger = req_opt(args, "--entity-id")
+        .and_then(|entity| exceptions::init_ledger(ledger_path, entity))
+        .map_err(|err| {
+            refuse_exceptions(
+                ledger_path,
+                args,
+                None,
+                Some("unauthenticated"),
+                audit_action,
+                err,
+            )
+        })?;
+    maybe_audit_bound(
+        args,
+        None,
+        Some(&ledger.entity_id),
+        None,
+        audit_action,
+        &[],
+        "ok",
+    )?;
+    crate::outln!("{}", pyjson::dumps(&ledger.to_json(), true));
+    Ok(0)
+}
+
 fn run_exceptions(args: &Arguments) -> Result<i32> {
     let ledger_path = args.path("--ledger");
     let action = req_opt(args, "--action")?;
     let audit_action = format!("exceptions_{action}");
     match action {
-        "init" => {
-            let ledger = req_opt(args, "--entity-id")
-                .and_then(|entity| exceptions::init_ledger(&ledger_path, entity))
-                .map_err(|err| {
-                    refuse_exceptions(
-                        &ledger_path,
-                        args,
-                        None,
-                        Some("unauthenticated"),
-                        &audit_action,
-                        err,
-                    )
-                })?;
-            maybe_audit_bound(
-                args,
-                None,
-                Some(&ledger.entity_id),
-                None,
-                &audit_action,
-                &[],
-                "ok",
-            )?;
-            crate::outln!("{}", pyjson::dumps(&ledger.to_json(), true));
-            Ok(0)
-        }
+        "init" => init_exceptions(&ledger_path, args, &audit_action),
         "verify" => {
             let keyring = exceptions::PrincipalKeyring::load(&args.path("--keyring"))?;
             let ledger = exceptions::ExceptionLedger::load(&ledger_path)?;
@@ -1441,28 +1448,19 @@ fn run_bank_prep(args: &Arguments) -> Result<i32> {
     Ok(status_exit(&value))
 }
 
-fn run_clearing_tieout(args: &Arguments) -> Result<i32> {
+fn run_io_control(
+    args: &Arguments,
+    run: impl FnOnce(&Path, Option<&Path>, Option<&Path>) -> Result<Json>,
+) -> Result<i32> {
     let out_json = args.optional_path("--out-json");
     let out_md = args.optional_path("--out-md");
-    let output = crate::clearing_tieout::run_file(
+    let json = run(
         &args.path("--input"),
         out_json.as_deref(),
         out_md.as_deref(),
     )?;
-    crate::outln!("{}", pyjson::dumps(&output.json, true));
-    Ok(status_exit(&output.json))
-}
-
-fn run_inter_entity_tieout(args: &Arguments) -> Result<i32> {
-    let out_json = args.optional_path("--out-json");
-    let out_md = args.optional_path("--out-md");
-    let output = crate::inter_entity_tieout::run_file(
-        &args.path("--input"),
-        out_json.as_deref(),
-        out_md.as_deref(),
-    )?;
-    crate::outln!("{}", pyjson::dumps(&output.json, true));
-    Ok(status_exit(&output.json))
+    crate::outln!("{}", pyjson::dumps(&json, true));
+    Ok(status_exit(&json))
 }
 
 fn run_signoff(args: &Arguments) -> Result<i32> {
@@ -1505,18 +1503,6 @@ fn run_signoff(args: &Arguments) -> Result<i32> {
         }
         _ => Err("--action must be 'record' or 'verify'".into()),
     }
-}
-
-fn run_entity_register(args: &Arguments) -> Result<i32> {
-    let out_json = args.optional_path("--out-json");
-    let out_md = args.optional_path("--out-md");
-    let output = crate::entity_register::run_file(
-        &args.path("--input"),
-        out_json.as_deref(),
-        out_md.as_deref(),
-    )?;
-    crate::outln!("{}", pyjson::dumps(&output.json, true));
-    Ok(status_exit(&output.json))
 }
 
 fn run_payment_check(args: &Arguments) -> Result<i32> {
@@ -1574,16 +1560,28 @@ fn run(command: &str, args: &Arguments) -> i32 {
         return run_with_result(command, || run_bank_prep(args));
     }
     if command == "clearing-tieout" {
-        return run_with_result(command, || run_clearing_tieout(args));
+        return run_with_result(command, || {
+            run_io_control(args, |i, j, m| {
+                crate::clearing_tieout::run_file(i, j, m).map(|o| o.json)
+            })
+        });
     }
     if command == "inter-entity-tieout" {
-        return run_with_result(command, || run_inter_entity_tieout(args));
+        return run_with_result(command, || {
+            run_io_control(args, |i, j, m| {
+                crate::inter_entity_tieout::run_file(i, j, m).map(|o| o.json)
+            })
+        });
     }
     if command == "signoff" {
         return run_with_result(command, || run_signoff(args));
     }
     if command == "entity-register" {
-        return run_with_result(command, || run_entity_register(args));
+        return run_with_result(command, || {
+            run_io_control(args, |i, j, m| {
+                crate::entity_register::run_file(i, j, m).map(|o| o.json)
+            })
+        });
     }
     if command == "payment-check" {
         return run_with_result(command, || run_payment_check(args));
@@ -1805,7 +1803,7 @@ fn run(command: &str, args: &Arguments) -> i32 {
 const LICENCE_NOTICE: &str = "\n\
     Copyright 2026 Ryan Duguid. No warranty.\n\
     AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/LICENSE\n";
+    Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/LICENSE\n";
 
 #[expect(
     clippy::too_many_lines,

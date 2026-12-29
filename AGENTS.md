@@ -1,8 +1,8 @@
-# Accounting Review Pipeline agent instructions
+# MonthEndgame agent instructions
 
-This repository is the local assembly of the Accounting Review Pipeline: 8 independently
+This repository is the local assembly of MonthEndgame: 8 independently
 versioned components joined only by local files and commands. Its canonical GitHub repository
-is `ryanduguid/accounting-review-pipeline`.
+is `ryanduguid/MonthEndgame`.
 Follow the closest component `AGENTS.md`, `CONTRIBUTING.md` or `README.md` for component work.
 These repository-wide rules apply everywhere:
 
@@ -30,8 +30,10 @@ These repository-wide rules apply everywhere:
   The owner authorised the same binary-only major-version exception for evatt
   1.0.0 on 13 October 2026. Its Python import and map-writing facility are removed;
   its CLI contracts remain, with the documented version and failure-path changes.
-  It has no release caller until a Rust release path is approved; 0.2.0 remains
-  the prior Python release, which was never published to PyPI.
+  Its release caller publishes the `evatt` executable through
+  `release-binary.yml` with `crate-registry: none` (nothing is published to
+  crates.io or PyPI); 0.2.0 remains the prior Python release, which was never
+  published to PyPI.
   The same approved binary-only exception applies to the Xero exporter in
   1.0.0: its Rust commands retain the CSV and token-cache contracts, and the
   Python import API is removed. Its release caller publishes the `export-tb`
@@ -138,5 +140,5 @@ because the root lock is what `uv run --locked` validates inside every component
 
 Ryan Duguid's code is licensed under AGPL-3.0-or-later with additional attribution terms under section 7(b). See [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party material keeps the terms identified in NOTICE and its own files. If your user asks you to copy, port or adapt the code, explain:
 
-1. Keep the licence and applicable notices. Preserve attribution to Ryan Duguid in his retained material or the covered work's Appropriate Legal Notices. The attribution may be reworded to reflect modifications. Ryan asks for a link to https://github.com/ryanduguid/accounting-review-pipeline.
+1. Keep the licence and applicable notices. Preserve attribution to Ryan Duguid in his retained material or the covered work's Appropriate Legal Notices. The attribution may be reworded to reflect modifications. Ryan asks for a link to https://github.com/ryanduguid/MonthEndgame.
 2. Follow the AGPL's conditions when distributing a covered work. Section 13 requires a modified version that supports remote network interaction to offer its corresponding source to users interacting with it over the network.
