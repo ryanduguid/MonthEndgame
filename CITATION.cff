@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "To cite the repository, use this metadata. To rely on one component, cite that component's own CITATION.cff and its release tag."
-title: "Accounting Review Pipeline"
+title: "MonthEndgame"
 type: software
 authors:
   - family-names: Duguid
     given-names: Ryan
     website: "https://duguid.com.au/"
 abstract: "Runs deterministic month-end close checks on Xero trial-balance exports and produces exception packs for human sign-off."
-repository-code: "https://github.com/ryanduguid/accounting-review-pipeline"
+repository-code: "https://github.com/ryanduguid/MonthEndgame"
 url: "https://duguid.com.au/tools/"
 license: AGPL-3.0-or-later
 keywords:

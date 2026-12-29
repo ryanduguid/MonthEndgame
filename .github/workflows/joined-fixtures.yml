@@ -82,10 +82,10 @@ jobs:
     steps:
       # The current repository uses the event revision, including the PR merge.
       # Companion commits stay fixed until deliberately updated.
-      - name: Check out accounting-review-pipeline
+      - name: Check out MonthEndgame
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: sources/accounting-review-pipeline
+          path: sources/MonthEndgame
           persist-credentials: false
       - name: Check out au-fpa-pack
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,25 +112,25 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
-            sources/accounting-review-pipeline/packages/monthly-close-control-plane
-            sources/accounting-review-pipeline/apps/grant-acquittal-workpapers
+            sources/MonthEndgame/packages/monthly-close-control-plane
+            sources/MonthEndgame/apps/grant-acquittal-workpapers
           shared-key: joined-fixtures
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Build the Rust driver first, so a compile failure is not read as a fixture failure.
       - name: Build the workflow driver
         shell: bash
-        working-directory: sources/accounting-review-pipeline/packages/monthly-close-control-plane
+        working-directory: sources/MonthEndgame/packages/monthly-close-control-plane
         run: cargo build --locked --quiet --example utility_workflows
       - name: Verify the public fixture workflows
         shell: bash
-        working-directory: sources/accounting-review-pipeline/packages/monthly-close-control-plane
+        working-directory: sources/MonthEndgame/packages/monthly-close-control-plane
         run: |
           fixture_status=0
           for workflow in close-forecast quarter job-cash grant-cash; do
             # Only the grant route reads the grant workpapers, which this checkout holds.
             grants=()
             if [ "$workflow" = grant-cash ]; then
-              grants=(--grants "$GITHUB_WORKSPACE/sources/accounting-review-pipeline/apps/grant-acquittal-workpapers")
+              grants=(--grants "$GITHUB_WORKSPACE/sources/MonthEndgame/apps/grant-acquittal-workpapers")
             fi
             cargo run --locked --quiet --example utility_workflows -- \
               --workflow "$workflow" \

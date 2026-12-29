@@ -64,7 +64,7 @@ if (-not ((Test-Path -LiteralPath $CurrentCsv) -and (Test-Path -LiteralPath $Pri
 Cannot find the gateway same-FY sample TBs:
   $CurrentCsv
   $PriorCsv
-Use the Accounting Review Pipeline checkout with packages/elizabeth-anne-alexander, or set ELIZABETH_ANNE_ALEXANDER_ROOT to a separate checkout.
+Use a MonthEndgame checkout with packages/elizabeth-anne-alexander, or set ELIZABETH_ANNE_ALEXANDER_ROOT to a separate checkout.
 Do not substitute examples/current_trial_balance.csv and examples/prior_trial_balance.csv: that Varrock June/July pair crosses the 1 July financial-year reset and cannot feed the gateway.
 "@
 }

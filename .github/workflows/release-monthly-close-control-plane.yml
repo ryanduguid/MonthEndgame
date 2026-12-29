@@ -31,11 +31,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Mirrors release-binary.yml's build job: same runners, checkout path,
-  # cargo-auditable, C runtime and command, so the Linux executable should match
-  # the archived one byte for byte; RELEASING.md compares them after the dry
-  # run. The Windows one cannot: rustc does not ask the MSVC linker for a
-  # reproducible build, so at least its PE timestamp differs.
+  # Use the archive builder for both bundle executables. Its path remapping
+  # keeps the Linux builds identical. Windows PE timestamps can still differ.
   executable:
     name: build close-control for the bundle (${{ matrix.target }})
     timeout-minutes: 45
@@ -66,8 +63,22 @@ jobs:
           path: consumer
           persist-credentials: false
 
+      # Keep this revision in sync with the reusable workflow below.
+      - name: Check out the release builder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ryanduguid/release-policy
+          ref: 434f8fa18424aec114b7526a7e48ae410af82410
+          path: policy
+          persist-credentials: false
+
+      - name: Set up Python for the release builder
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
       - name: Install the pinned cargo-auditable
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-auditable@0.7.7
           fallback: none
@@ -76,23 +87,33 @@ jobs:
         if: endsWith(matrix.target, '-linux-musl')
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
 
-      - name: Link the C runtime statically
+      - name: Match the Windows archive compiler flags
         if: endsWith(matrix.target, '-windows-msvc')
-        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+        run: echo "RUSTFLAGS=-C target-feature=+crt-static -C control-flow-guard -C link-arg=/PDBALTPATH:%_PDB%" >> "$GITHUB_ENV"
 
       - name: Build and smoke-test close-control
         working-directory: consumer/packages/monthly-close-control-plane
         env:
           TARGET: ${{ matrix.target }}
+          PYTHON: python
+          RELEASE_SOURCE_COMMIT: ${{ github.sha }}
+          DATA_FILES: |
+            data/Python-LICENSE.txt
+            data/Rust-COPYRIGHT-library.html
+            data/THIRD-PARTY-LICENSES.txt
+            data/Unicode-LICENSE.txt
         run: |
           set -euo pipefail
-          rustup toolchain install
-          rustup target add "$TARGET"
-          cargo auditable build --locked --release --target "$TARGET" --bin close-control
+          unset RELEASE_POLICY_BIN
+          version="$(cat VERSION)"
+          epoch="$(git log -1 --format=%ct)"
+          bash "$GITHUB_WORKSPACE/policy/scripts/build_binary.sh" \
+            "$TARGET" monthly-close-control-plane "$version" close-control "$PWD" \
+            "$GITHUB_WORKSPACE/consumer" "$RUNNER_TEMP/binary" "$epoch" "$DATA_FILES"
           suffix=""
           [[ "$TARGET" != *-windows-msvc ]] || suffix=".exe"
           exe="target/$TARGET/release/close-control$suffix"
-          test "$("$exe" --version | tr -d '\r')" = "close-control $(cat VERSION)"
+          test "$("$exe" --version | tr -d '\r')" = "close-control $version"
           mkdir -p "$RUNNER_TEMP/exe"
           cp "$exe" "$RUNNER_TEMP/exe/"
 
@@ -204,7 +225,7 @@ jobs:
       attestations: write # Record provenance and SBOM attestations for release assets.
       contents: write # Create the draft release, upload assets and publish it.
       id-token: write # Obtain the OIDC identity required to sign attestations.
-    uses: ryanduguid/release-policy/.github/workflows/release-binary.yml@1345c166f85f7dd4025c71b6a19d1b1b9ea030e9
+    uses: ryanduguid/release-policy/.github/workflows/release-binary.yml@434f8fa18424aec114b7526a7e48ae410af82410
     with:
       artifact-stem: monthly-close-control-plane
       binary: close-control

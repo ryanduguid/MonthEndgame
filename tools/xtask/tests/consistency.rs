@@ -172,7 +172,7 @@ fn pin_set() -> BTreeSet<String> {
 
 #[test]
 fn every_release_caller_pins_a_full_commit() {
-    assert_eq!(caller_pins().len(), 5, "{:?}", caller_pins());
+    assert_eq!(caller_pins().len(), 6, "{:?}", caller_pins());
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn releasing_recipes_name_the_current_version() {
         assert_eq!(&tag[2], version, "{component}");
         checked += 1;
     }
-    assert_eq!(checked, 5);
+    assert_eq!(checked, 6);
 }
 
 // ---- Release callers: required checks and push runs ----
@@ -263,7 +263,7 @@ fn releasing_recipes_name_the_current_version() {
 /// Component jobs from successful main-branch runs, plus aggregates that require
 /// every job in their workflow to succeed; never a skip-tolerant aggregate gate.
 /// Review the list when a component's CI contract changes.
-const REQUIRED: [(&str, &[&str]); 5] = [
+const REQUIRED: [(&str, &[&str]); 6] = [
     (
         "release-accounting-excel-toolkit.yml",
         &[
@@ -285,6 +285,17 @@ const REQUIRED: [(&str, &[&str]); 5] = [
             ".github/workflows/ci.yml: packages/elizabeth-anne-alexander / rust (ubuntu-latest)",
             ".github/workflows/ci.yml: packages/elizabeth-anne-alexander / rust (windows-latest)",
             ".github/workflows/joined-conformance.yml: verify",
+            ".github/workflows/codeql.yml: Analyze Rust",
+            ".github/workflows/codeql.yml: codeql-gates",
+        ],
+    ),
+    (
+        "release-evatt.yml",
+        &[
+            ".github/workflows/no-ai-attribution.yml: Attribution policy / Attribution policy runner",
+            ".github/workflows/ci.yml: dependency-audit",
+            ".github/workflows/ci.yml: packages/evatt / rust (ubuntu-latest)",
+            ".github/workflows/ci.yml: packages/evatt / rust (windows-latest)",
             ".github/workflows/codeql.yml: Analyze Rust",
             ".github/workflows/codeql.yml: codeql-gates",
         ],
@@ -616,6 +627,50 @@ fn exporter_caller_ships_both_commands_and_the_bundle_sources() {
     crate_documents(component, &krate, version);
 }
 
+/// evatt ships one binary on GitHub Releases only, with `publish = false` and no registry.
+#[test]
+fn evatt_caller_ships_the_binary_with_no_registry() {
+    let component = "evatt";
+    let document = yaml_file(&workflows().join(format!("release-{component}.yml")));
+    let push = json!({"push": {"tags": [format!("{component}/v*")]}, "workflow_dispatch": null});
+    assert_eq!(document["on"], push);
+    assert_eq!(document["permissions"], json!({"contents": "read"}));
+    let jobs = document["jobs"].as_object().expect("jobs");
+    assert_eq!(jobs.keys().collect::<Vec<_>>(), ["release"]);
+    let job = &jobs["release"];
+    assert_eq!(
+        job["permissions"],
+        json!({"actions": "read", "attestations": "write", "contents": "write", "id-token": "write"})
+    );
+    let uses = Regex::new(r"^ryanduguid/release-policy/\.github/workflows/release-binary\.yml@[0-9a-f]{40}$").unwrap();
+    assert!(uses.is_match(job["uses"].as_str().expect("uses")));
+    let inputs = &job["with"];
+    assert_eq!(inputs["artifact-stem"], component);
+    assert_eq!(inputs["tag-prefix"], component);
+    assert_eq!(inputs["source-directory"], format!("packages/{component}"));
+    assert_eq!(inputs["binary"], component);
+    assert_eq!(inputs["crate-registry"], "none");
+    assert_eq!(
+        inputs["data-files"],
+        "data/Python-LICENSE.txt\ndata/Rust-COPYRIGHT-library.html\ndata/THIRD-PARTY-LICENSES.txt\ndata/Unicode-LICENSE.txt\n"
+    );
+    assert_eq!(inputs["dry-run"], "${{ github.event_name == 'workflow_dispatch' }}");
+
+    let krate = root().join("packages").join(component);
+    let version = read(&krate.join("VERSION"));
+    let version = version.strip_suffix('\n').expect("one VERSION line");
+    let manifest = toml_file(&krate.join("Cargo.toml"));
+    assert_eq!(manifest["package"]["version"].as_str(), Some(version));
+    assert_eq!(manifest["package"]["publish"].as_bool(), Some(false));
+    let bins = manifest["bin"].as_array().expect("bins");
+    assert!(bins.iter().any(|item| item["name"].as_str() == Some(component)));
+    let exact = Regex::new(r"^\d+\.\d+\.\d+$").unwrap();
+    let toolchain = toml_file(&krate.join("rust-toolchain.toml"));
+    let channel = toolchain["toolchain"]["channel"].as_str().expect("channel");
+    assert!(exact.is_match(channel), "{component}: {channel}");
+    crate_documents(component, &krate, version);
+}
+
 /// Every release workflow that takes a manual dispatch does so for a dry run, as
 /// the tests above require, and the weekly rehearsal starts each of them.
 #[test]
@@ -725,12 +780,15 @@ fn registry_listing_names_the_current_version_and_publishes_only_by_dispatch() {
     assert_eq!(document["on"], json!({"workflow_dispatch": null}));
     assert_eq!(document["permissions"], json!({"contents": "read"}));
     let jobs = document["jobs"].as_object().expect("jobs");
-    assert_eq!(jobs.keys().collect::<Vec<_>>(), ["preflight", "publish", "readback"]);
+    assert_eq!(
+        jobs.keys().collect::<Vec<_>>(),
+        ["bundle", "preflight", "publish", "readback"]
+    );
     for (name, job) in jobs {
-        let permissions = if name == "publish" {
-            json!({"contents": "read", "id-token": "write"})
-        } else {
-            json!({"contents": "read"})
+        let permissions = match name.as_str() {
+            "bundle" => json!({"attestations": "read", "contents": "write"}),
+            "publish" => json!({"contents": "read", "id-token": "write"}),
+            _ => json!({"contents": "read"}),
         };
         assert_eq!(job["permissions"], permissions, "{name}");
     }
@@ -748,8 +806,9 @@ fn registry_listing_has_exactly_the_keys_it_publishes() {
     assert_eq!(server["name"], "io.github.ryanduguid/monthly-close-control-plane");
     assert_eq!(
         server["repository"]["url"],
-        "https://github.com/ryanduguid/accounting-review-pipeline"
+        "https://github.com/ryanduguid/MonthEndgame"
     );
+    // publish-mcp.yml adds the package, because the bundle's digest exists only after the release.
     assert!(server.get("packages").is_none(), "packages");
     assert!(server.get("remotes").is_none(), "remotes");
     let top = [
@@ -787,7 +846,7 @@ fn registry_workflow_guards_main_and_repeats_safely() {
             assert!(guard.contains(needle), "{name}: {needle}");
         }
     }
-    for name in ["publish", "readback"] {
+    for name in ["bundle", "publish", "readback"] {
         let condition = jobs[name]["if"].as_str().expect("if");
         assert!(condition.contains("github.ref == 'refs/heads/main'"), "{name}");
     }
@@ -802,4 +861,37 @@ fn registry_workflow_guards_main_and_repeats_safely() {
             .any(|step| step["run"].as_str().is_some_and(|run| run.contains(publish))),
         "publish --skip-existing"
     );
+}
+
+/// The registry refuses a release tag containing '/', and the bundle release must only copy attested bytes.
+#[test]
+fn registry_bundle_release_uses_a_tag_without_a_slash() {
+    let document = yaml_file(&workflows().join("publish-mcp.yml"));
+    let steps = document["jobs"]["preflight"]["steps"].as_array().expect("steps");
+    let verify = steps
+        .iter()
+        .find(|step| step["id"] == "verify")
+        .and_then(|step| step["run"].as_str())
+        .expect("verify step");
+    assert!(verify.contains("bundle_tag=\"monthly-close-control-plane-v$version\"\n"));
+    assert!(verify.contains("/releases/download/$bundle_tag/$BUNDLE"));
+    assert!(verify.contains("select(.verification.verified) | .object.sha"));
+    assert!(verify.contains("test \"$bundle_commit\" = \"$commit\""));
+    assert!(verify.contains(".github/workflows/release-monthly-close-control-plane.yml"));
+    assert!(verify.contains("echo \"signer-digest=$signer_digest\""));
+    let copy = document["jobs"]["bundle"]["steps"][0]["run"]
+        .as_str()
+        .expect("copy step");
+    for needle in [
+        "sha256sum --check --strict",
+        "gh attestation verify",
+        "--source-digest \"$COMMIT\"",
+        "--signer-workflow",
+        "--signer-digest \"$SIGNER_DIGEST\"",
+        "--verify-tag --latest=false",
+        ".immutable == true",
+        "([.assets[] | [.name, .digest]] == [[$name, $digest]])",
+    ] {
+        assert!(copy.contains(needle), "{needle}");
+    }
 }

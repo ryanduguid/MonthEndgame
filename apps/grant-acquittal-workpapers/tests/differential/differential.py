@@ -458,7 +458,7 @@ def main():
                             b'\n'
                             b'Copyright 2026 Ryan Duguid. No warranty.\n'
                             b'AGPL-3.0-or-later with additional terms (see NOTICE).\n'
-                            b'Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/apps/grant-acquittal-workpapers/LICENSE\n'
+                            b'Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/apps/grant-acquittal-workpapers/LICENSE\n'
                         )
                         b = b.removesuffix(licence).removesuffix(licence.replace(b"\n", b"\r\n"))
                     if a != b:

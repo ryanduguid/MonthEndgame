@@ -244,8 +244,22 @@ pub fn rendered(pack: &Json) -> Result<Vec<(String, Vec<u8>)>> {
             ]);
         }
     }
-    for group in pack.at("suggestions").as_array().unwrap() {
+    let suggested = pack.at("suggestions").as_array().unwrap();
+    let mut id_counts: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    for group in suggested {
         for id in group.at("ids").as_array().unwrap() {
+            *id_counts.entry(text(id)).or_default() += 1;
+        }
+    }
+    for group in suggested {
+        let ids = group.at("ids").as_array().unwrap();
+        // Overlapping subgroup alternatives stay in reconciliation.json and review.html
+        // so suggestions.csv keeps the single-row-per-transaction-ID decisions contract.
+        if ids.iter().any(|id| id_counts[&text(id)] > 1) {
+            continue;
+        }
+        for id in ids {
             decision_rows.push(vec![
                 report::csv_safe(&field(group, "group")),
                 text(id),

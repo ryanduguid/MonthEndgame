@@ -34,6 +34,8 @@ pub const COLUMNS: [&str; 9] = [
 pub const DECISION_COLUMNS: [&str; 4] = ["Group", "TransactionID", "Decision", "Note"];
 pub const IDENTITY_COLUMNS: [&str; 3] = ["Tenant", "AccountID", "Currency"];
 const MAX_RECONCILIATION_ITEMS: usize = 100_000;
+const MAX_SUGGESTION_GROUP_ITEMS: usize = 20;
+const MAX_SUBGROUP_SUGGESTIONS: usize = 64;
 pub const BOUNDARY: &str =
     "Review evidence only. Matching records an allocation; it does not approve a close.";
 
@@ -685,11 +687,135 @@ fn file_evidence(path: &Path, sha256: &str) -> Json {
     ])
 }
 
+fn collect_subsets(
+    rows: &[&Entry],
+    offset: usize,
+    pos: usize,
+    sum: i128,
+    chosen: &mut Vec<usize>,
+    children_first: bool,
+    out: &mut Vec<(i128, Vec<usize>)>,
+) {
+    if !children_first {
+        out.push((sum, chosen.clone()));
+    }
+    for i in pos..rows.len() {
+        chosen.push(offset + i);
+        collect_subsets(
+            rows,
+            offset,
+            i + 1,
+            sum + i128::from(rows[i].signed_cents),
+            chosen,
+            children_first,
+            out,
+        );
+        chosen.pop();
+    }
+    if children_first {
+        out.push((sum, chosen.clone()));
+    }
+}
+
+/// Exact-zero proper subsets (`2 <= len < rows.len()`) using meet-in-the-middle
+/// over signed cents, in canonical `(len, indices)` lexicographic order.
+/// Returns at most `cap` subsets and whether at least one further subset exists.
+fn exact_zero_subgroups(rows: &[&Entry], cap: usize) -> (Vec<Vec<usize>>, bool) {
+    let n = rows.len();
+    if !(3..=MAX_SUGGESTION_GROUP_ITEMS).contains(&n) {
+        return (Vec::new(), false);
+    }
+    let mid = n / 2;
+    let mut left = Vec::with_capacity(1usize << mid);
+    let mut right = Vec::with_capacity(1usize << (n - mid));
+    let mut chosen = Vec::with_capacity(n);
+    // Ordering left children-before-parent and right in normal lexicographic
+    // order yields exact global lexicographic index order when combined.
+    collect_subsets(&rows[..mid], 0, 0, 0, &mut chosen, true, &mut left);
+    collect_subsets(&rows[mid..], mid, 0, 0, &mut chosen, false, &mut right);
+    let mut right_index: BTreeMap<(i128, usize), Vec<Vec<usize>>> = BTreeMap::new();
+    for (sum, idxs) in right {
+        right_index.entry((sum, idxs.len())).or_default().push(idxs);
+    }
+    let mut found = Vec::new();
+    for target_len in 2..n {
+        for (left_sum, left_idxs) in &left {
+            if left_idxs.len() > target_len {
+                continue;
+            }
+            let need = (-left_sum, target_len - left_idxs.len());
+            if let Some(matches) = right_index.get(&need) {
+                for right_idxs in matches {
+                    if found.len() >= cap {
+                        return (found, true);
+                    }
+                    let mut combined = Vec::with_capacity(target_len);
+                    combined.extend_from_slice(left_idxs);
+                    combined.extend_from_slice(right_idxs);
+                    found.push(combined);
+                }
+            }
+        }
+    }
+    (found, false)
+}
+
+fn next_suggestion_group(used_groups: &mut BTreeSet<String>, count: usize) -> String {
+    let mut group = format!("S{}", count + 1);
+    while used_groups.contains(&group) {
+        group = format!("new-{group}");
+    }
+    used_groups.insert(group.clone());
+    group
+}
+
+fn append_subgroup_suggestions(
+    reference: &str,
+    rows: &[&Entry],
+    used_groups: &mut BTreeSet<String>,
+    suggestions: &mut Vec<Json>,
+    subgroup_count: &mut usize,
+) -> bool {
+    let remaining = MAX_SUBGROUP_SUGGESTIONS.saturating_sub(*subgroup_count);
+    let (subgroups, more) = exact_zero_subgroups(rows, remaining);
+    let ambiguous = subgroups.len() > 1 || more;
+    let suffix = if ambiguous {
+        " Multiple balanced subgroups exist; choose one before accepting."
+    } else {
+        ""
+    };
+    let n = rows.len();
+    for idxs in subgroups {
+        let group = next_suggestion_group(used_groups, suggestions.len());
+        let k = idxs.len();
+        *subgroup_count += 1;
+        suggestions.push(Json::object([
+            ("group", Json::str(&group)),
+            (
+                "ids",
+                Json::Array(
+                    idxs.iter()
+                        .map(|&i| Json::str(&rows[i].transaction_id))
+                        .collect(),
+                ),
+            ),
+            (
+                "reason",
+                Json::str(&format!(
+                    "Subgroup of shared reference {} ({k} of {n} items); total 0.00; residual items remain outstanding.{suffix}",
+                    pytext::repr(reference)
+                )),
+            ),
+        ]));
+    }
+    more
+}
+
 fn build_suggestions(
     outstanding: &[&Entry],
     allocations: &[Allocation],
     grouped: &BTreeSet<String>,
-) -> Vec<Json> {
+) -> (Vec<Json>, bool) {
     let mut references: BTreeMap<&str, Vec<&Entry>> = BTreeMap::new();
     for entry in outstanding {
         if !entry.reference.is_empty() && !grouped.contains(entry.transaction_id.as_ref()) {
@@ -697,14 +823,15 @@ fn build_suggestions(
         }
     }
     let mut suggestions = Vec::new();
+    let mut subgroup_count = 0usize;
+    let mut truncated = false;
     let mut used_groups: BTreeSet<_> = allocations.iter().map(|a| a.group.clone()).collect();
     for (reference, rows) in references {
-        if (2..=20).contains(&rows.len()) && total_cents(rows.iter().copied()) == 0 {
-            let mut group = format!("S{}", suggestions.len() + 1);
-            while used_groups.contains(&group) {
-                group = format!("new-{group}");
-            }
-            used_groups.insert(group.clone());
+        if !(2..=MAX_SUGGESTION_GROUP_ITEMS).contains(&rows.len()) {
+            continue;
+        }
+        if total_cents(rows.iter().copied()) == 0 {
+            let group = next_suggestion_group(&mut used_groups, suggestions.len());
             suggestions.push(Json::object([
                 ("group", Json::str(&group)),
                 (
@@ -719,9 +846,19 @@ fn build_suggestions(
                     )),
                 ),
             ]));
+            continue;
+        }
+        if append_subgroup_suggestions(
+            reference,
+            &rows,
+            &mut used_groups,
+            &mut suggestions,
+            &mut subgroup_count,
+        ) {
+            truncated = true;
         }
     }
-    suggestions
+    (suggestions, truncated)
 }
 
 struct ReconcileParams {
@@ -1013,7 +1150,8 @@ fn assemble_pack(
 ) -> Json {
     let (outstanding, grouped) =
         apply_allocations(data.ordered, &data.allocations, &mut data.notes);
-    let suggestions = build_suggestions(&outstanding, &data.allocations, &grouped);
+    let (suggestions, suggestions_truncated) =
+        build_suggestions(&outstanding, &data.allocations, &grouped);
     let open_bal = money_to_cents(&params.opening_balance);
     let (open_diff, close_diff) = (
         data.old_cents - open_bal,
@@ -1044,6 +1182,9 @@ fn assemble_pack(
         suggestions,
         sources,
     );
+    if suggestions_truncated {
+        pack.set("suggestions_truncated", Json::Bool(true));
+    }
     if !carried_over.is_empty() {
         pack.set("carried_over", Json::Array(carried_over));
     }
@@ -1978,5 +2119,103 @@ mod tests {
             .unwrap_err()
             .contains("Transactions could not be read as UTF-8")
         );
+    }
+
+    fn test_entry(id: &str, signed_cents: i64) -> Entry {
+        Entry {
+            date: date("2026-09-01").unwrap(),
+            signed_cents,
+            transaction_id: id.into(),
+            reference: "X".into(),
+            description: "Synthetic".into(),
+        }
+    }
+
+    fn brute_zero_subgroups(rows: &[&Entry]) -> Vec<Vec<usize>> {
+        let n = rows.len();
+        let mut out: Vec<Vec<usize>> = Vec::new();
+        for mask in 1usize..(1usize << n) {
+            let count = mask.count_ones() as usize;
+            if !(2..n).contains(&count) {
+                continue;
+            }
+            let sum: i128 = (0..n)
+                .filter(|&i| (mask & (1 << i)) != 0)
+                .map(|i| i128::from(rows[i].signed_cents))
+                .sum();
+            if sum == 0 {
+                out.push((0..n).filter(|&i| (mask & (1 << i)) != 0).collect());
+            }
+        }
+        out.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+        out
+    }
+
+    #[test]
+    fn exact_zero_subgroups_matches_bruteforce_oracle_on_660_cases() {
+        let mut seed: u32 = 81_355;
+        let mut next = |n: u32| -> u32 {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            seed % n
+        };
+        let mut multi_answer = 0usize;
+        for case in 0..660usize {
+            let len = 3 + (case % 8);
+            let entries: Vec<Entry> = (0..len)
+                .map(|i| {
+                    let amount = i64::from(next(7)) - 3;
+                    let cents = if amount == 0 { 4 } else { amount * 100 };
+                    test_entry(&format!("T{i:02}"), cents)
+                })
+                .collect();
+            let refs: Vec<&Entry> = entries.iter().collect();
+            let expected = brute_zero_subgroups(&refs);
+            if expected.len() > 1 {
+                multi_answer += 1;
+            }
+            let (actual, truncated) = exact_zero_subgroups(&refs, 4_096);
+            assert!(!truncated, "case {case}");
+            assert_eq!(actual, expected, "case {case}");
+        }
+        assert!(multi_answer >= 148, "multi_answer={multi_answer}");
+
+        // Guard rails: < 3 and > 20 items return empty without truncating.
+        let two = [test_entry("A", -100), test_entry("B", 100)];
+        let two_refs: Vec<&Entry> = two.iter().collect();
+        assert_eq!(exact_zero_subgroups(&two_refs, 64), (Vec::new(), false));
+        let twenty_one: Vec<Entry> = (0..21)
+            .map(|i| test_entry(&format!("P{i}"), if i == 0 { -1900 } else { 100 }))
+            .collect();
+        let twenty_one_refs: Vec<&Entry> = twenty_one.iter().collect();
+        assert_eq!(
+            exact_zero_subgroups(&twenty_one_refs, 64),
+            (Vec::new(), false)
+        );
+    }
+
+    #[test]
+    fn exact_zero_subgroups_caps_92378_solution_boundary_at_64() {
+        let mut entries = vec![test_entry("P01", -1_000)];
+        for i in 2..=20 {
+            entries.push(test_entry(&format!("P{i:02}"), 100));
+        }
+        let refs: Vec<&Entry> = entries.iter().collect();
+        let (found, truncated) = exact_zero_subgroups(&refs, MAX_SUBGROUP_SUGGESTIONS);
+        assert!(truncated);
+        assert_eq!(found.len(), 64);
+        assert_eq!(found[0], (0..=10).collect::<Vec<_>>());
+        assert_eq!(found.iter().collect::<BTreeSet<_>>().len(), 64);
+        for subset in &found {
+            assert_eq!(subset.len(), 11);
+            assert_eq!(
+                subset
+                    .iter()
+                    .map(|&i| i128::from(refs[i].signed_cents))
+                    .sum::<i128>(),
+                0
+            );
+        }
+        let (none, more) = exact_zero_subgroups(&refs, 0);
+        assert!(none.is_empty() && more);
     }
 }

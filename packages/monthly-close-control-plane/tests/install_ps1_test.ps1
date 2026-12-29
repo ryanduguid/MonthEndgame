@@ -104,6 +104,7 @@ class FakeGh {
         if (!string.IsNullOrEmpty(failSubstr) && joined.IndexOf(failSubstr, StringComparison.Ordinal) >= 0) {
             return 1;
         }
+        Console.WriteLine(Environment.GetEnvironmentVariable("FAKE_GH_REPO_ID") ?? "1327342413");
         var codeStr = Environment.GetEnvironmentVariable("FAKE_GH_EXIT");
         int code = 0;
         if (!string.IsNullOrEmpty(codeStr)) { int.TryParse(codeStr, out code); }
@@ -625,6 +626,8 @@ try {
     Assert-Substring -Text $ghLog -Expected "--signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml" -Context "attestation-workflow"
     Assert-Substring -Text $ghLog -Expected "--source-digest $srcSha" -Context "attestation-source"
     Assert-Substring -Text $ghLog -Expected "--signer-digest $sigSha" -Context "attestation-signer"
+    Assert-Substring -Text $ghLog -Expected "--owner ryanduguid --source-ref" -Context "attestation-owner"
+    Assert-True ($ghLog.Contains("--format json --jq [.[].verificationResult.signature.certificate.sourceRepositoryIdentifier]|unique|.[]")) "gh was not asked for the signed repository ID"
 
     $extraEnv["FAKE_GH_EXIT"] = "1"
     $res = Invoke-InstallerProcess -InstallerArgs @(
@@ -651,6 +654,19 @@ try {
     Assert-True ($res.ExitCode -ne 0) "Attestation archive-only failure unexpectedly succeeded"
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $caseDir "bin-fail-archive\close-control.exe"))) "Attestation archive-only failure installed binary"
     Assert-TempDirClean -TempDir $tmpDir -Context "attestation-fail-archive"
+
+    # Signed by another repository of the same owner, by 2, or by none named -> must install nothing
+    foreach ($signedBy in @("1", "1`n1327342413", " ")) {
+        $res = Invoke-InstallerProcess -InstallerArgs @(
+            "-InstallDir", (Join-Path $caseDir "bin-other-repo"),
+            "-ReleaseBaseUrl", (ConvertTo-FileUri $relDir),
+            "-VerifyAttestation"
+        ) -IsolatedTempDir $tmpDir -ExtraEnv @{ PATH = "$shimDir;$env:PATH"; FAKE_GH_REPO_ID = $signedBy }
+        Assert-True ($res.ExitCode -ne 0) "Attestation signed by '$signedBy' unexpectedly succeeded"
+        Assert-Substring -Text $res.Output -Expected "names another repository" -Context "attestation-other-repo"
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $caseDir "bin-other-repo\close-control.exe"))) "Attestation from another repository installed binary"
+        Assert-TempDirClean -TempDir $tmpDir -Context "attestation-other-repo"
+    }
 
     # -VerifyAttestation with gh absent from PATH fails closed
     $noGhPath = (($env:PATH -split ';') | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ "gh.exe")) }) -join ';'
@@ -840,7 +856,7 @@ Set-Location -LiteralPath '$($psPwdDir.Replace("'", "''"))'
     Write-Pass "File.Replace failure restores original binary or retains backup through Install-CloseControl finally"
 
     # 18. Hop-by-hop redirect validation and real loopback HTTP redirect tests (S2, S6)
-    $httpsOrigin = [System.Uri]"https://github.com/ryanduguid/accounting-review-pipeline/releases/download/monthly-close-control-plane/v1.6.1/SHA256SUMS"
+    $httpsOrigin = [System.Uri]"https://github.com/ryanduguid/MonthEndgame/releases/download/monthly-close-control-plane/v1.6.1/SHA256SUMS"
     $goodCdn = Resolve-ValidatedRedirectUri -CurrentUri $httpsOrigin -LocationHeader "https://objects.githubusercontent.com/asset?sig=abc" -RequireHttps $true
     Assert-True ($goodCdn.Scheme -ceq "https") "Valid HTTPS CDN redirect should be accepted"
     foreach ($badLoc in @(

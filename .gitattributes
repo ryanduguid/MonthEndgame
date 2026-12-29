@@ -17,3 +17,4 @@ packages/xero-trial-balance-export/data/THIRD-PARTY-LICENSES.txt -text whitespac
 packages/xero-trial-balance-export/data/Rust-COPYRIGHT-library.html -text whitespace=-blank-at-eol,-blank-at-eof
 packages/monthly-close-control-plane/data/THIRD-PARTY-LICENSES.txt -text whitespace=-blank-at-eol,-blank-at-eof
 packages/monthly-close-control-plane/data/Rust-COPYRIGHT-library.html -text whitespace=-blank-at-eol,-blank-at-eof
+packages/evatt/data/Rust-COPYRIGHT-library.html -text whitespace=-blank-at-eol,-blank-at-eof

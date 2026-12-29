@@ -1,13 +1,13 @@
 {
-  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "close-review",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Runs your installed close-control on trial-balance CSV files you name and answers only from the verified review pack. Needs the close-control executable.",
   "author": {
     "name": "Ryan Duguid"
   },
   "homepage": "https://duguid.com.au/tools/monthly-close-controls/",
-  "repository": "https://github.com/ryanduguid/accounting-review-pipeline",
+  "repository": "https://github.com/ryanduguid/MonthEndgame",
   "license": "AGPL-3.0-or-later",
   "keywords": [
     "accounting",

@@ -425,7 +425,7 @@ fn request(op: &str, args: Vec<Json>) -> Json {
 const CLI_LICENCE_NOTICE: &str = concat!(
     "\nCopyright 2026 Ryan Duguid. No warranty.\n",
     "AGPL-3.0-or-later with additional terms (see NOTICE).\n",
-    "Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/xero-trial-balance-export/LICENSE\n",
+    "Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/xero-trial-balance-export/LICENSE\n",
 );
 
 type CapturedOutput = (i32, Vec<u8>, Vec<u8>);

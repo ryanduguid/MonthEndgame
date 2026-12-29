@@ -1,7 +1,7 @@
 # Reviewer quick start
 
 This guide runs native Monthly Close Controls 1.0.0 or later on fabricated trial balances.
-Build it from an Accounting Review Pipeline checkout, or use the released
+Build it from a MonthEndgame checkout, or use the released
 executable for Linux x86_64 or Windows x86_64 after verifying it as
 [RELEASING.md](../RELEASING.md#verify-a-release) describes. The reviewer decides
 whether a close is acceptable.
@@ -9,7 +9,7 @@ whether a close is acceptable.
 ## What you need
 
 - A released `close-control` executable on PATH, verified as RELEASING.md
-  describes, or Rust and an Accounting Review Pipeline checkout containing the
+  describes, or Rust and a MonthEndgame checkout containing the
   native port. From `packages/monthly-close-control-plane`, run
   `cargo install --locked --path . --bin close-control` and ensure Cargo's
   binary directory is on PATH. Production needs no Python interpreter.
@@ -25,15 +25,15 @@ fictional company, Varrock Ventures Pty Ltd, at 30 June and 31 July 2026.
 PowerShell:
 
 ```powershell
-$base = "https://raw.githubusercontent.com/ryanduguid/accounting-review-pipeline/95030019c1d61aca21502956eadfb6f3678681a3/packages/monthly-close-control-plane/examples"
+$base = "https://raw.githubusercontent.com/ryanduguid/MonthEndgame/95030019c1d61aca21502956eadfb6f3678681a3/packages/monthly-close-control-plane/examples"
 foreach ($f in "current_trial_balance.csv", "prior_trial_balance.csv", "account_mapping.csv", "subledger_balances.csv") { Invoke-WebRequest "$base/$f" -OutFile $f }
 ```
 
 bash:
 
 ```bash
-base=https://raw.githubusercontent.com/ryanduguid/accounting-review-pipeline/95030019c1d61aca21502956eadfb6f3678681a3/packages/monthly-close-control-plane/examples
-for f in current_trial_balance.csv prior_trial_balance.csv account_mapping.csv subledger_balances.csv; do curl -fsSLO "$base/$f"; done
+base=https://raw.githubusercontent.com/ryanduguid/MonthEndgame/95030019c1d61aca21502956eadfb6f3678681a3/packages/monthly-close-control-plane/examples
+curl --retry 3 --fail-early -fsSLO "$base/{current_trial_balance,prior_trial_balance,account_mapping,subledger_balances}.csv"
 ```
 
 ## 2. Run the review
@@ -103,5 +103,5 @@ with the source evidence listed in `close-summary.md`.
 If you try this, the most useful feedback is how long setup took, any
 exception you think is wrong or missing, and whether you would run it on a
 second close. Open an
-[issue](https://github.com/ryanduguid/accounting-review-pipeline/issues).
+[issue](https://github.com/ryanduguid/MonthEndgame/issues).
 Never attach client data.

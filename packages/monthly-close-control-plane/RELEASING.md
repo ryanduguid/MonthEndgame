@@ -38,7 +38,7 @@ tag only with the owner's explicit approval for that release.
 4. Rehearse the release from `main` with a dry run:
 
     ```bash
-    gh workflow run release-monthly-close-control-plane.yml --repo ryanduguid/accounting-review-pipeline --ref main
+    gh workflow run release-monthly-close-control-plane.yml --repo ryanduguid/MonthEndgame --ref main
     ```
 
     A manual dispatch builds and checks the MCP Bundle and runs the same checks,
@@ -58,7 +58,7 @@ tag only with the owner's explicit approval for that release.
    Administration read access; the workflow token cannot read it:
 
     ```bash
-    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/accounting-review-pipeline/immutable-releases --jq .enabled
+    gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/ryanduguid/MonthEndgame/immutable-releases --jq .enabled
     ```
 
     Do not push the tag unless the output is exactly `true`.
@@ -66,8 +66,8 @@ tag only with the owner's explicit approval for that release.
 
     ```bash
     git fetch origin main
-    git tag -a monthly-close-control-plane/v2.1.0 -m "monthly-close-control-plane/v2.1.0" origin/main
-    git push origin monthly-close-control-plane/v2.1.0
+    git tag -s monthly-close-control-plane/v2.2.0 -m "monthly-close-control-plane/v2.2.0" origin/main
+    git push origin monthly-close-control-plane/v2.2.0
     ```
 
     Merge nothing to `main` from the tag push until the run's
@@ -168,7 +168,7 @@ cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" data/Rust-CO
 
 If the job reports another musl version, replace the text after the musl
 heading in `about.hbs` with that release's `COPYRIGHT` from
-<https://musl.libc.org/releases/>, update the version in the heading and the
+<https://musl.libc.org/releases.html>, update the version in the heading and the
 version in `NOTICE`, then regenerate `THIRD-PARTY-LICENSES.txt`.
 `Python-LICENSE.txt` is CPython's licence, for the code that `NOTICE` names as
 ported from or adapting CPython.
@@ -179,11 +179,15 @@ version.
 ## Verify a release
 
 Download an explicit tag and target, never `latest`. The signer digest comes
-from the caller at the tagged commit, so the recipe stays right when the pin moves:
+from the caller at the tagged commit, so the recipe stays right when the pin moves.
+
+Releases signed whilst this repository was called `accounting-review-pipeline`
+carry that name, so a check by the new name refuses them. The recipe pins the owner
+and the tagged commit instead, which the rename does not change:
 
 ```bash
-tag=monthly-close-control-plane/v2.1.0
-repo=ryanduguid/accounting-review-pipeline
+tag=monthly-close-control-plane/v2.2.0
+repo=ryanduguid/MonthEndgame
 version="${tag#monthly-close-control-plane/v}"
 asset="monthly-close-control-plane-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -192,7 +196,7 @@ policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/.github/workflows/release-monthly-close-control-plane.yml?ref=$release_commit" \
   | sed -n 's#.*release-policy/\.github/workflows/release-binary\.yml@\([0-9a-f]\{40\}\).*#\1#p')"
 test -n "$policy_sha"
-pins=(--repo "$repo" --source-ref "refs/tags/$tag" --source-digest "$release_commit"
+pins=(--owner ryanduguid --source-ref "refs/tags/$tag" --source-digest "$release_commit"
       --signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml
       --signer-digest "$policy_sha")
 gh release download "$tag" -R "$repo" --pattern SHA256SUMS --pattern "$asset"
@@ -240,41 +244,56 @@ A PASS review pack does not approve accounting or authorise a software release.
 
 ## List a release on the MCP Registry
 
-After 'Verify a release' passes for the new tag, and whilst `main`'s `VERSION`
-still names that release, the owner may dispatch
-[publish-mcp.yml](../../.github/workflows/publish-mcp.yml) on `main`:
+The registry accepts a bundle only from a release tag without a `/`, so each
+listed version also has the tag `monthly-close-control-plane-vMAJOR.MINOR.PATCH`,
+signed and on the same commit as its release tag. After 'Verify a release' passes
+for the new tag, and whilst `main`'s `VERSION` still names that release, the owner
+may push that tag and dispatch
+[publish-mcp.yml](../../.github/workflows/publish-mcp.yml) on `main`. With `$tag`
+and `$version` as set there:
 
 ```bash
-gh workflow run publish-mcp.yml --repo ryanduguid/accounting-review-pipeline --ref main
+git fetch origin tag "$tag"
+git tag -s "monthly-close-control-plane-v$version" -m "monthly-close-control-plane-v$version" "$tag^{commit}"
+git tag -v "monthly-close-control-plane-v$version" &&
+  test "$(git rev-parse "monthly-close-control-plane-v$version^{commit}")" = "$(git rev-parse "$tag^{commit}")" &&
+  git push origin "monthly-close-control-plane-v$version"
+gh workflow run publish-mcp.yml --repo ryanduguid/MonthEndgame --ref main
 ```
 
-Its preflight refuses unless all of these hold; the publishing job checks the
+Push only a tag that passes the check: the tag ruleset stops it being moved or
+deleted afterwards. The workflow's preflight refuses unless all of these hold; the publishing job checks the
 first again:
 
 - the run is on `refs/heads/main` in this repository and its commit is still
   `main`'s head, so re-running an old run after `main` has moved fails;
 - `server.json` names `io.github.ryanduguid/monthly-close-control-plane`, the
   version in `VERSION` and the repository URL
-  `https://github.com/ryanduguid/accounting-review-pipeline` with source
+  `https://github.com/ryanduguid/MonthEndgame` with source
   `github`;
 - `server.json` has exactly the keys `$schema`, `name`, `title`,
   `description`, `websiteUrl`, `repository` and `version`, and `repository`
   exactly `url`, `source` and `subfolder`, so it has no `packages` or
   `remotes` (`mcp-publisher` drops keys it does not know, so a misspelt key
-  would otherwise vanish from the permanent record);
+  would otherwise vanish from the permanent record); the workflow adds the
+  bundle's package itself, from the release;
 - the release of that version is published, neither a draft nor a
   pre-release, and immutable, carries exactly one
   `monthly-close-control-plane.mcpb`, and its `SHA256SUMS` lists that asset
   at the digest GitHub records for it;
-- `mcp-publisher validate` accepts `server.json`.
+- both tags are signed, annotated and name the same commit;
+- `mcp-publisher validate` accepts `server.json` with the package added.
 
-It then publishes `server.json` to the Official MCP Registry through GitHub
+It then downloads that bundle, checks its digest and provenance, and releases it
+unchanged under the tag without a `/`, unless that release already exists; either
+way the release must be immutable and hold only that file. No job creates a tag.
+It then publishes the record to the Official MCP Registry through GitHub
 OIDC, with no stored secret, and fails unless the registry's public API
 returns the same active record. The registry accepts this name from any
 workflow run of this account that holds an identity token, so these checks
 are the workflow's own. It publishes with `--skip-existing`: a repeat dispatch
 for a version already published passes, and reaches the read-back, only if the
-stored record is active and identical to `server.json`. A published registry
+stored record is active and identical to the one sent. A published registry
 version cannot be changed; correct a mistake in the next version.
 
 ## Historical Python release procedure
@@ -288,7 +307,7 @@ Verify `v0.1.2` with:
 
 ```bash
 tag=v0.1.2
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 wheel="monthly_close_control_plane-${tag#v}-py3-none-any.whl"
 # The commit the v0.1.2 attestations were issued for. Read the discrepancy note
 # below before substituting anything a fresh ls-remote returns.
@@ -328,14 +347,15 @@ not recorded here, and this guide does not treat it as settled. The two
 attestations only. `gh release verify` and `gh release verify-asset` fail for
 this tag, because no attestation is bound to the current tag object; run them
 and record the failure rather than reading it as a passing check. Never move a
-published tag to make these agree. Releases cut after the rename and shared Python-policy
-migration use the current repository identity and hardened policy digest. To
+published tag to make these agree. Releases cut after that earlier rename and the shared
+Python-policy migration carry the `accounting-review-pipeline` identity and the
+hardened policy digest. To
 verify one, set `tag` to its version and run these checks after downloading the
 assets and checking `SHA256SUMS`:
 
 ```bash
 tag=monthly-close-control-plane/v0.2.0
-repo=ryanduguid/accounting-review-pipeline
+repo=ryanduguid/MonthEndgame
 version="${tag#monthly-close-control-plane/v}"
 wheel="monthly_close_control_plane-${version}-py3-none-any.whl"
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"
@@ -344,12 +364,12 @@ policy_sha="$(gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/.github/workflows/release-monthly-close-control-plane.yml?ref=$release_commit" \
   | sed -n 's#.*release-policy/\.github/workflows/[a-z-]*\.yml@\([0-9a-f]\{40\}\).*#\1#p')"
 test -n "$policy_sha"
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \
   --signer-workflow ryanduguid/release-policy/.github/workflows/release-python.yml \
   --signer-digest "$policy_sha"
-gh attestation verify "$wheel" -R "$repo" \
+gh attestation verify "$wheel" --owner ryanduguid \
   --predicate-type https://spdx.dev/Document/v2.3 \
   --source-digest "$release_commit" \
   --source-ref "refs/tags/$tag" \

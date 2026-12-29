@@ -3,34 +3,35 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset=".github/assets/banner-phone-light.svg">
     <source media="(max-width: 600px)" srcset=".github/assets/banner-phone.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.svg">
-    <img src=".github/assets/banner.svg" width="100%" alt="Review Pipeline. Month-end close checks, ready for human sign-off. Pixel art of a magnifying glass over a ticked document beside the Review Pipeline wordmark in slab-serif block letters.">
+    <img src=".github/assets/banner.svg" width="100%" alt="MonthEndgame. Month-end close checks, ready for human sign-off. Pixel art of a magnifying glass over a ticked document beside the MonthEndgame wordmark in slab-serif block letters.">
   </picture>
 </p>
 
 <div align="center">
 
-[![tests](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/ci.yml)
-[![Codecov](https://codecov.io/gh/ryanduguid/accounting-review-pipeline/graph/badge.svg)](https://codecov.io/gh/ryanduguid/accounting-review-pipeline)
-[![Mutation score (decimal arithmetic)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2Faccounting-review-pipeline%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
-[![CodeQL](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/codeql.yml)
+[![tests](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml)
+[![Codecov](https://codecov.io/gh/ryanduguid/MonthEndgame/graph/badge.svg)](https://codecov.io/gh/ryanduguid/MonthEndgame)
+[![Mutation score (decimal arithmetic)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2FMonthEndgame%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
+[![CodeQL](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml)
 [![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=ryanduguid_accounting-review-pipeline&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ryanduguid_accounting-review-pipeline)
-[![Codacy code quality](https://app.codacy.com/project/badge/Grade/361fa65bc2ac4e9eb812e761b0f4e227)](https://app.codacy.com/gh/ryanduguid/accounting-review-pipeline/dashboard)<br>
-[![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/ryanduguid/accounting-review-pipeline.svg)](https://scorecard.dev/viewer/?uri=github.com/ryanduguid/accounting-review-pipeline)
+[![Codacy code quality](https://app.codacy.com/project/badge/Grade/361fa65bc2ac4e9eb812e761b0f4e227)](https://app.codacy.com/gh/ryanduguid/MonthEndgame/dashboard)<br>
+[![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/ryanduguid/MonthEndgame.svg)](https://scorecard.dev/viewer/?uri=github.com/ryanduguid/MonthEndgame)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15430/badge)](https://www.bestpractices.dev/projects/15430)
-[![SLSA provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/accounting-review-pipeline/attestations)
-[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/accounting-review-pipeline/releases)<br>
-[![Weekly dependency audit](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/dependency-audit-weekly.yml/badge.svg?branch=main)](https://github.com/ryanduguid/accounting-review-pipeline/actions/workflows/dependency-audit-weekly.yml)
-[![Dependency status](https://deps.rs/repo/github/ryanduguid/accounting-review-pipeline/status.svg?path=packages/monthly-close-control-plane)](https://deps.rs/repo/github/ryanduguid/accounting-review-pipeline?path=packages/monthly-close-control-plane)
+[![SLSA provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/MonthEndgame/attestations)
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/MonthEndgame/releases)<br>
+[![Weekly dependency audit](https://github.com/ryanduguid/MonthEndgame/actions/workflows/dependency-audit-weekly.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/dependency-audit-weekly.yml)
+[![Dependency status](https://deps.rs/repo/github/ryanduguid/MonthEndgame/status.svg?path=packages/monthly-close-control-plane)](https://deps.rs/repo/github/ryanduguid/MonthEndgame?path=packages/monthly-close-control-plane)
 [![licence: AGPL-3.0-or-later](.github/assets/badges/licence.svg)](LICENSE)
-[![Open in GitHub Codespaces](.github/assets/badges/github.svg)](https://codespaces.new/ryanduguid/accounting-review-pipeline)
+[![Open in GitHub Codespaces](.github/assets/badges/github.svg)](https://codespaces.new/ryanduguid/MonthEndgame)
 
 [Benchmark](#detection-benchmark) · [Install](#install) · [Sample pack](#reproduce-the-sample-pack) · [Review packs](#review-pack-contract) · [Statuses](#status-contract) · [Exit codes](#exit-code-contract) · [Release checks](#release-checks) · [Development](#development) · [Licence](#licence)
 
 </div>
 
-Accounting Review Pipeline is a set of 8 independently versioned components that
+MonthEndgame is a set of 8 independently versioned components that
 carry an Australian month end from a Xero export to a reviewable pack, for accountants
-and reviewers in public practice.
+and reviewers in public practice. It was called `accounting-review-pipeline` until
+December 2026, and links to the old name redirect here.
 
 The components are a read-only trial balance exporter, deterministic close controls, a
 workpaper readiness gate, a ledger review gate, an Excel toolkit, a Power BI project,
@@ -99,15 +100,15 @@ The counts check each control against its own contract, written by the same auth
 In Claude Code, add this repository as a plugin marketplace and install the `close-review` skill:
 
 ```text
-/plugin marketplace add ryanduguid/accounting-review-pipeline
+/plugin marketplace add ryanduguid/MonthEndgame
 /plugin install close-review@accounting-review-pipeline
 ```
 
-The skill runs the installed `close-control` on files you name, checks the pack with `close-control view` and answers only from `close-review-pack.json` and `exceptions.csv`. It runs no server, uses no network, never approves or posts anything and stops on an exit code it does not recognise. The plugin holds the skill only and does not install `close-control`: download that executable from the release asset for your platform, today `monthly-close-control-plane/v2.1.0`, verify it as below and put it on your PATH. Without it, the skill stops and points you here. For another agent, copy [`packages/monthly-close-control-plane/skills/close-review`](packages/monthly-close-control-plane/skills/close-review/SKILL.md) into its skills directory instead.
+The skill runs the installed `close-control` on files you name, checks the pack with `close-control view` and answers only from `close-review-pack.json` and `exceptions.csv`. It runs no server, uses no network, never approves or posts anything and stops on an exit code it does not recognise. The plugin holds the skill only and does not install `close-control`: download that executable from the release asset for your platform, `monthly-close-control-plane/v2.2.0`, verify it as below and put it on your PATH. Without it, the skill stops and points you here. For another agent, copy [`packages/monthly-close-control-plane/skills/close-review`](packages/monthly-close-control-plane/skills/close-review/SKILL.md) into its skills directory instead.
 
 Two ready-made prompts drive the skill before a BAS is prepared: [are the balance sheet accounts reconciled?](docs/prompts/bas-reconciliation-readiness.md) and [is the period's GST ready?](docs/prompts/bas-gst-readiness.md). Each names the files to supply and asks for open items from the verified pack, never BAS labels or a journal.
 
-Download `close-control` (Monthly Close Controls) or `review-ready` (Workpaper Review Gate) from its component's [GitHub Release](https://github.com/ryanduguid/accounting-review-pipeline/releases), tagged `monthly-close-control-plane/v<version>` or `review-ready-gate/v<version>`. The latest releases are `monthly-close-control-plane/v2.1.0` and `review-ready-gate/v1.5.0`; changes under an unreleased heading in the [Monthly Close Controls](packages/monthly-close-control-plane/RELEASE_NOTES.md) or [Workpaper Review Gate](packages/review-ready-gate/RELEASE_NOTES.md) release notes are not in them, so build from source for those. Each release holds one executable for each of 6 native targets:
+Download `close-control` (Monthly Close Controls) or `review-ready` (Workpaper Review Gate) from its component's [GitHub Release](https://github.com/ryanduguid/MonthEndgame/releases), tagged `monthly-close-control-plane/v<version>` or `review-ready-gate/v<version>`. Use `monthly-close-control-plane/v2.2.0` and `review-ready-gate/v1.5.1` together. Changes under an unreleased heading in the [Monthly Close Controls](packages/monthly-close-control-plane/RELEASE_NOTES.md) or [Workpaper Review Gate](packages/review-ready-gate/RELEASE_NOTES.md) release notes are not in them, so build from source for those. Each release holds one executable for each of 6 native targets:
 
 | Command | Linux (`x86_64` / `aarch64` musl) | macOS (`x86_64` / `aarch64`) | Windows (`x86_64` / `aarch64`) |
 | --- | --- | --- | --- |
@@ -121,8 +122,8 @@ For `close-control`, you can also run the verified user-local installer ([`insta
 Linux and macOS:
 
 ```bash
-git clone https://github.com/ryanduguid/accounting-review-pipeline.git
-cd accounting-review-pipeline
+git clone https://github.com/ryanduguid/MonthEndgame.git
+cd MonthEndgame
 less packages/monthly-close-control-plane/install.sh
 sh packages/monthly-close-control-plane/install.sh
 ```
@@ -130,19 +131,19 @@ sh packages/monthly-close-control-plane/install.sh
 Windows (PowerShell):
 
 ```powershell
-git clone https://github.com/ryanduguid/accounting-review-pipeline.git
-Set-Location accounting-review-pipeline
+git clone https://github.com/ryanduguid/MonthEndgame.git
+Set-Location MonthEndgame
 Get-Content packages\monthly-close-control-plane\install.ps1 | Out-Host -Paging
 .\packages\monthly-close-control-plane\install.ps1
 ```
 
-Each installer downloads the pinned `monthly-close-control-plane/v2.1.0` release archive and `SHA256SUMS` (never `latest`), verifies the archive's SHA-256 digest before inspecting archive entries and extracting `close-control`, and installs into `~/.local/bin` (Unix) or `%LOCALAPPDATA%\Programs\close-control\bin` (Windows) with no privilege escalation.
+Each installer downloads the pinned `monthly-close-control-plane/v2.2.0` release archive and `SHA256SUMS` (never `latest`), verifies the archive's SHA-256 digest before inspecting archive entries and extracting `close-control`, and installs into `~/.local/bin` (Unix) or `%LOCALAPPDATA%\Programs\close-control\bin` (Windows) with no privilege escalation.
 
-From `monthly-close-control-plane/v1.7.0`, each release tag ships the installers, so you can also download the script directly from a pinned release tag (`https://raw.githubusercontent.com/ryanduguid/accounting-review-pipeline/monthly-close-control-plane/v<version>/packages/monthly-close-control-plane/install.sh` or `install.ps1`), inspect it and then run it. Earlier tags do not contain them. Always download from a pinned release tag; never fetch mutable `main` or pipe straight into a shell.
+From `monthly-close-control-plane/v1.7.0`, each release tag ships the installers, so you can also download the script directly from a pinned release tag (`https://raw.githubusercontent.com/ryanduguid/MonthEndgame/monthly-close-control-plane/v<version>/packages/monthly-close-control-plane/install.sh` or `install.ps1`), inspect it and then run it. Earlier tags do not contain them. Always download from a pinned release tag; never fetch mutable `main` or pipe straight into a shell.
 
 `SHA256SUMS` checks download integrity against the release asset list whilst publisher provenance authentication comes from GitHub's immutable-release and build provenance attestations. Pass `--verify-attestation` (`sh packages/monthly-close-control-plane/install.sh --verify-attestation`) or `-VerifyAttestation` (`.\packages\monthly-close-control-plane\install.ps1 -VerifyAttestation`) with the GitHub CLI (`gh`) to verify GitHub provenance attestations for both `SHA256SUMS` and the archive before extraction, or run the full commit-pinned recipe in [RELEASING.md](packages/monthly-close-control-plane/RELEASING.md#verify-a-release).
 
-Install the Xero exporter's `export-tb` and `xero-tb-auth` from a `xero-trial-balance-export/v*` GitHub release or from crates.io, as [its README](packages/xero-trial-balance-export/README.md) describes. For another platform, or for the other native commands, which have no release, build from a checkout with Rust. From `packages/monthly-close-control-plane`, run `cargo install --locked --path . --bin close-control`. Each component's README gives its own command.
+Install `review-ready`, `evatt`, `elizabeth-anne-alexander` and the Xero exporter's `export-tb` and `xero-tb-auth` from their GitHub releases (or crates.io where listed below), as each component's README or `RELEASING.md` describes. For another platform, or for `grant-workpaper`, which has no release, build from a checkout with Rust. From `packages/monthly-close-control-plane`, run `cargo install --locked --path . --bin close-control`. Each component's README gives its own command.
 
 ## Reproduce the sample pack
 
@@ -164,7 +165,7 @@ cargo run --locked --release --manifest-path packages/monthly-close-control-plan
 
 The viewer exits 0 after verification or 1 if the files disagree. Check its list of controls not run before assessing the pack's coverage. It does not re-read the input trial balances. Keep all 4 result files together and record each review decision in your workpaper. The [reviewer quick start](packages/monthly-close-control-plane/docs/reviewer-quick-start.md) explains installing a release or building from source.
 
-The [full command and all 9 exceptions](packages/monthly-close-control-plane/README.md#worked-example) remain available without just. The [GitHub Codespaces](https://codespaces.new/ryanduguid/accounting-review-pipeline) configuration includes Rust and the Python development tools; use the full command there if just is unavailable. Codespaces usage counts against your own GitHub quota. The `devcontainer` workflow builds the container and runs the fabricated close review inside it on every push to `main`.
+The [full command and all 9 exceptions](packages/monthly-close-control-plane/README.md#worked-example) remain available without just. The [GitHub Codespaces](https://codespaces.new/ryanduguid/MonthEndgame) configuration includes Rust and the Python development tools; use the full command there if just is unavailable. Codespaces usage counts against your own GitHub quota. The `devcontainer` workflow builds the container and runs the fabricated close review inside it on every push to `main`.
 
 [Read the 5-minute close case](packages/monthly-close-control-plane/docs/manager-case-study.md) · [Workpaper Review Gate](packages/review-ready-gate/README.md)
 
@@ -178,18 +179,18 @@ A firm keeping an AI register can draw on the supplier information for evatt, th
 <summary>Setup, component identities, releases and the exporter data contract</summary>
 
 The canonical GitHub repository is
-[`ryanduguid/accounting-review-pipeline`](https://github.com/ryanduguid/accounting-review-pipeline).
+[`ryanduguid/MonthEndgame`](https://github.com/ryanduguid/MonthEndgame).
 
 | Component | Directory | Identity | Source version | Latest release |
 |---|---|---|---|---|
-| Xero Trial Balance Export | `packages/xero-trial-balance-export/` | native Rust commands `export-tb` and `xero-tb-auth`; the only OAuth, Xero and network producer | 1.0.3 | 1.0.3, native, GitHub release, PyPI and crates.io |
-| Workpaper Review Gate | `packages/review-ready-gate/` | native Rust command `review-ready`; Python runtime and import API removed | 1.5.0 | 1.5.0, native, GitHub release; 1.4.2 on PyPI and crates.io |
-| Monthly Close Controls | `packages/monthly-close-control-plane/` | native Rust command `close-control`; Python runtime and import API removed | 2.1.0 | 2.1.0, native, GitHub release; 1.9.0 on PyPI and crates.io |
+| Xero Trial Balance Export | `packages/xero-trial-balance-export/` | native Rust commands `export-tb` and `xero-tb-auth`; the only OAuth, Xero and network producer | 1.0.5 | 1.0.5 on GitHub, 1.0.3 on crates.io and PyPI |
+| Workpaper Review Gate | `packages/review-ready-gate/` | native Rust command `review-ready`; Python runtime and import API removed | 1.5.1 | 1.5.1 on GitHub, 1.5.0 on crates.io and 1.4.2 on PyPI |
+| Monthly Close Controls | `packages/monthly-close-control-plane/` | native Rust command `close-control`; Python runtime and import API removed | 2.2.0 | 2.2.0 on GitHub, 2.1.0 on crates.io and 1.9.0 on PyPI |
 | Xero Ledger Review Gate | `packages/elizabeth-anne-alexander/` | native Rust command `elizabeth-anne-alexander`; Python runtime and import API removed | 1.0.0 | 1.0.0, native, GitHub release, PyPI and crates.io |
-| Accounting Excel Toolkit | `adapters/accounting-excel-toolkit/` | source-archive adapter `accounting-excel-toolkit` (Power Query and VBA) | 1.1.0 | 1.1.0, GitHub release archive |
+| Accounting Excel Toolkit | `adapters/accounting-excel-toolkit/` | source-archive adapter `accounting-excel-toolkit` (Power Query and VBA) | 1.1.1 | 1.1.1, GitHub release archive |
 | Australian Accounting Power BI | `apps/australian-accounting-power-bi/` | PBIP reference application | 1.0.0 | none |
 | Grant Acquittal Workpapers | `apps/grant-acquittal-workpapers/` | Rust command `grant-workpaper`, built with cargo | 0.2.0 | none |
-| evatt | `packages/evatt/` | Rust binary `evatt`; a local pseudonymisation boundary with no network step | 1.0.0 (unreleased) | 0.2.0, GitHub release only |
+| evatt | `packages/evatt/` | Rust binary `evatt`; a local pseudonymisation boundary with no network step | 1.0.1 | 1.0.1 on GitHub |
 
 Data flows in one direction. The exporter (or a manual Excel export) produces the 10-column
 Xero trial-balance file, and the readiness gate checks supplied pack files and flags whether
@@ -202,6 +203,11 @@ component operates offline on supplied local files and ships fabricated data onl
 review commands preserve the original exact decimal money rules. The Excel adapter and Power
 BI application use their native numeric types, including VBA `Double`, so that Decimal
 guarantee does not cover them.
+
+You may use de-identified client figures in these tools. If you connect one to a cloud
+AI app, its provider receives the inputs and results, so get the client's permission
+first. Never send it tax file numbers. evatt and the ledger review gate set stricter
+limits, given in their own READMEs.
 
 Directory names follow each component's normalised distribution name so that the reviewed
 Release Policy identity gate (directory leaf, `tag-prefix` and distribution name must agree)
@@ -219,12 +225,11 @@ namespaced tags in this repository.
 ## Releases
 
 Each active release caller uses its own namespaced annotated tag, `<component>/vMAJOR.MINOR.PATCH`,
-through a root caller pinned to a Release Policy commit: v0.15.1's
-`3c9de7be918bc9a37b90a9c2a16d028c4402bacf`, except `monthly-close-control-plane/v*`, which
-pins `1345c166f85f7dd4025c71b6a19d1b1b9ea030e9`, the commit that verifies v0.17.0's
-downloads and accepts extra release assets. `accounting-excel-toolkit/v*` calls the
-source-archive workflow. `elizabeth-anne-alexander/v*`, `monthly-close-control-plane/v*`,
-`review-ready-gate/v*` and
+through a root caller pinned to a Release Policy commit:
+`434f8fa18424aec114b7526a7e48ae410af82410`, the commit that verifies v0.20.0's
+downloads. `accounting-excel-toolkit/v*` calls the
+source-archive workflow. `elizabeth-anne-alexander/v*`, `evatt/v*`,
+`monthly-close-control-plane/v*`, `review-ready-gate/v*` and
 `xero-trial-balance-export/v*` call the native binary workflow, which publishes the component's commands for Linux, macOS
 and Windows (x86_64 and arm64) with source archives, SBOMs, `SHA256SUMS` and signed provenance.
 One tag publishes exactly one component; the
@@ -233,9 +238,9 @@ distribution name or archive stem. Each component's `RELEASING.md` describes its
 is the only difference. `IMPORTS.md` lists the callers and publisher environments.
 To check a downloaded release's checksum and SLSA provenance, follow [Verify a release](https://github.com/ryanduguid/release-policy/blob/main/docs/verify-a-release.md).
 
-The 4 Rust components are published to crates.io by hand from their signed tags; the release
-workflows upload nothing to crates.io. evatt 1.0.0 has no release caller until its Rust release path is approved, and
-evatt 0.2.0 was released on GitHub only, never on PyPI.
+The 4 crates.io Rust components are published to crates.io by hand from their signed tags; the release
+workflows upload nothing to crates.io. evatt sets `publish = false` and `crate-registry: none`, so
+nothing is published to crates.io or PyPI. evatt 0.2.0 was released on GitHub only, never on PyPI.
 
 Xero exporter 1.0.3, Workpaper Review Gate 1.4.2, Monthly Close Controls 1.9.0 and the
 ledger review gate 1.0.0 are the final PyPI releases. Their wheels hold the GitHub release's
@@ -259,7 +264,7 @@ spellings, and records where the consumers differ.
 ## Review-pack contract
 
 The [workflow reuse note](docs/workflow-reuse.md) maps public
-import, workpaper and review patterns to Accounting Review Pipeline's components,
+import, workpaper and review patterns to MonthEndgame's components,
 with a checklist for using their local evidence outputs.
 
 Review packs are deterministic evidence for a human reviewer; they do not approve a close,
@@ -371,7 +376,7 @@ require explicit approval.
 
 ## Alternatives
 
-Accounting Review Pipeline's close controls read local trial balance exports and, for `drivers`,
+MonthEndgame's close controls read local trial balance exports and, for `drivers`,
 `classify` and `reconcile`, supplied transactions. None of those 3 commands is a journal-level
 population test. The Xero trial-balance exporter is the exception to local files, because it pulls
 through Xero OAuth/API. Xero's own tools cover nearby ground (each read on the date shown):

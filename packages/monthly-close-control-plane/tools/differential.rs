@@ -1,6 +1,6 @@
 //! Compare fabricated inputs with the frozen CPython implementation.
 use monthly_close_control_plane::probe::{self, Json, PyStr};
-use monthly_close_control_plane::{pyjson, sha256};
+use monthly_close_control_plane::{pycsv, pyjson, reconciliation::COLUMNS, sha256};
 use std::{
     env, fs,
     io::Write,
@@ -14,6 +14,16 @@ use std::{
     time::{Duration, Instant},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+fn csv(rows: &[Vec<String>]) -> String {
+    let mut output = pycsv::write_record(&COLUMNS);
+    for row in rows {
+        output.push_str(&pycsv::write_record(
+            &row.iter().map(String::as_str).collect::<Vec<_>>(),
+        ));
+    }
+    output
+}
 
 #[cfg(test)]
 #[path = "../tests/support/differential_refusals.rs"]
@@ -1796,16 +1806,6 @@ fn reviews(c: &mut Corpus, root: &Path, seed: u64) -> Result<()> {
     reason = "builds the reconciliation corpus cases"
 )]
 fn reconciliation(c: &mut Corpus, seed: u64) -> Result<()> {
-    use monthly_close_control_plane::{pycsv, reconciliation::COLUMNS};
-    fn csv(rows: &[Vec<String>]) -> String {
-        let mut output = pycsv::write_record(&COLUMNS);
-        for row in rows {
-            output.push_str(&pycsv::write_record(
-                &row.iter().map(String::as_str).collect::<Vec<_>>(),
-            ));
-        }
-        output
-    }
     let row = |id: &str, date: &str, debit: &str, credit: &str| {
         vec![
             "Synthetic".into(),
@@ -2431,13 +2431,6 @@ fn schedules(c: &mut Corpus, root: &Path, seed: u64) -> Result<()> {
     reason = "builds the classification corpus cases"
 )]
 fn classification_cases(c: &mut Corpus, seed: u64) -> Result<()> {
-    use monthly_close_control_plane::{pycsv, reconciliation::COLUMNS, sha256};
-    fn csv(rows: &[Vec<String>]) -> String {
-        std::iter::once(COLUMNS.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>())
-            .chain(rows.iter().cloned())
-            .map(|row| pycsv::write_record(&row.iter().map(String::as_str).collect::<Vec<_>>()))
-            .collect()
-    }
     fn document(before: &str, after: &str, policies: Vec<Json>) -> Json {
         Json::object([
             ("schema_version", Json::int(1)),
@@ -2721,7 +2714,7 @@ fn classification_cases(c: &mut Corpus, seed: u64) -> Result<()> {
     reason = "derives the driver cases from responses"
 )]
 fn driver_cases(corpus: &Corpus, expected: &[Json]) -> Result<Corpus> {
-    use monthly_close_control_plane::{pycsv, reconciliation::COLUMNS, viewer::PACK_NAMES};
+    use monthly_close_control_plane::viewer::PACK_NAMES;
     let mut result = Corpus(Vec::new());
     for (request, response) in corpus.0.iter().zip(expected) {
         let name = request.at("name").as_pystr().unwrap().to_utf8().unwrap();
@@ -2757,12 +2750,6 @@ fn driver_cases(corpus: &Corpus, expected: &[Json]) -> Result<Corpus> {
         ]
         .map(str::to_owned)
         .to_vec();
-        let csv = |rows: &[Vec<String>]| {
-            std::iter::once(COLUMNS.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>())
-                .chain(rows.iter().cloned())
-                .map(|row| pycsv::write_record(&row.iter().map(String::as_str).collect::<Vec<_>>()))
-                .collect::<String>()
-        };
         let mut variants = vec![
             csv(&[]),
             csv(std::slice::from_ref(&base)),
@@ -3944,8 +3931,8 @@ fn assert_legacy_equity_verification(corpus: &Corpus, responses: &[Json]) -> Res
 fn expected_reconciliation_html(value: &Json) -> Result<Json> {
     const NOTICE: &str = concat!(
         "<footer><p>Copyright 2026 Ryan Duguid. No warranty. Licensed under ",
-        "<a href=\"https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/LICENSE\">AGPL-3.0-or-later</a> with ",
-        "<a href=\"https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/NOTICE\">additional attribution terms</a>.</p></footer>\n",
+        "<a href=\"https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/LICENSE\">AGPL-3.0-or-later</a> with ",
+        "<a href=\"https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/NOTICE\">additional attribution terms</a>.</p></footer>\n",
     );
     let html = value
         .as_pystr()
@@ -4066,6 +4053,72 @@ fn with_transposition_hints(request: &Json, expected: &Json) -> Result<Option<Js
     Ok(Some(expected))
 }
 
+/// The Python reference predates exact-subgroup suggestions, which suggest both
+/// balanced 2-item subgroups on `reconcile-duplicate-looking` (3 items under
+/// shared reference `Shared`: +100, +100, -100) whilst leaving `suggestions.csv`
+/// header-only because the two subgroups overlap on `T3`.
+const DUPLICATE_LOOKING_REASON: &str = "Subgroup of shared reference 'Shared' (2 of 3 items); \
+    total 0.00; residual items remain outstanding. Multiple balanced subgroups exist; \
+    choose one before accepting.";
+
+fn duplicate_looking_suggestions() -> Json {
+    Json::Array(vec![
+        Json::object([
+            ("group", Json::str("S1")),
+            ("ids", Json::Array(vec![Json::str("T1"), Json::str("T3")])),
+            ("reason", Json::str(DUPLICATE_LOOKING_REASON)),
+        ]),
+        Json::object([
+            ("group", Json::str("S2")),
+            ("ids", Json::Array(vec![Json::str("T2"), Json::str("T3")])),
+            ("reason", Json::str(DUPLICATE_LOOKING_REASON)),
+        ]),
+    ])
+}
+
+fn with_subgroup_suggestions(request: &Json, expected: &Json) -> Result<Option<Json>> {
+    let name = request.at("name");
+    let rendered = name.is_str("render-reconcile-duplicate-looking");
+    let Some(result) = expected
+        .get("ok")
+        .filter(|_| rendered || name.is_str("reconcile-duplicate-looking"))
+    else {
+        return Ok(None);
+    };
+    let mut pack = if rendered {
+        pyjson::loads(&unhex(result.at("reconciliation.json"))?)
+            .ok()
+            .ok_or("Invalid oracle reconciliation JSON.")?
+    } else {
+        result.clone()
+    };
+    pack.set("suggestions", duplicate_looking_suggestions());
+    let result = if rendered {
+        let mut files = result.clone();
+        let html_reason = DUPLICATE_LOOKING_REASON.replace('\'', "&#x27;");
+        let items = format!(
+            "<ul><li><strong>S1</strong>: T1, T3. {html_reason}</li>\
+             <li><strong>S2</strong>: T2, T3. {html_reason}</li></ul>"
+        );
+        let html = unhex(files.at("review.html"))?.replacen(
+            "<ul><li>No suggested matches.</li></ul>",
+            &items,
+            1,
+        );
+        files.set("review.html", Json::str(&hex(html.as_bytes())));
+        files.set(
+            "reconciliation.json",
+            Json::str(&hex((pyjson::pretty_utf8(&pack)? + "\n").as_bytes())),
+        );
+        files
+    } else {
+        pack
+    };
+    let mut expected = expected.clone();
+    expected.set("ok", result);
+    Ok(Some(expected))
+}
+
 /// `result` with each account's `variance_explanation` added.
 fn explained(result: &Json) -> Json {
     let reset = result.at("financial_year_reset").as_bool() == Some(true);
@@ -4145,7 +4198,7 @@ fn with_licence_notices(request: &Json, expected: &Json) -> Result<Option<Json>>
     const CLI_NOTICE: &str = concat!(
         "\nCopyright 2026 Ryan Duguid. No warranty.\n",
         "AGPL-3.0-or-later with additional terms (see NOTICE).\n",
-        "Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/monthly-close-control-plane/LICENSE\n",
+        "Licence: https://github.com/ryanduguid/MonthEndgame/blob/main/packages/monthly-close-control-plane/LICENSE\n",
     );
     let operation = request.at("op");
     let Some(result) = expected
@@ -4214,7 +4267,9 @@ fn run_batch(corpus: &Corpus, python: &Path, root: &Path, executable: &Path) -> 
         let explained = with_variance_explanations(&corpus.0[index], &value)?;
         let base = explained.as_ref().unwrap_or(&value);
         let hinted = with_transposition_hints(&corpus.0[index], base)?;
-        let current = hinted.as_ref().unwrap_or(base);
+        let base = hinted.as_ref().unwrap_or(base);
+        let suggested = with_subgroup_suggestions(&corpus.0[index], base)?;
+        let current = suggested.as_ref().unwrap_or(base);
         let licensed = with_licence_notices(&corpus.0[index], current)?;
         let amended =
             with_faulty_file_named(&corpus.0[index], licensed.as_ref().unwrap_or(current))

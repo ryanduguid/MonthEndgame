@@ -3,13 +3,13 @@
 > Local, deterministic readiness gate for Australian public-practice workpaper packs (BAS, IAS, month-end, year-end). `READY` means a pack may enter manager review; it is not sign-off.
 
 ## Package overview
-- **Repository**: https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/review-ready-gate
-- **Rust package**: `review-ready-gate` 1.5.0, binary only.
+- **Repository**: https://github.com/ryanduguid/MonthEndgame/tree/main/packages/review-ready-gate
+- **Rust package**: `review-ready-gate` 1.5.1, binary only.
 - **CLI command**: `review-ready`
 - **Domain**: Local, deterministic readiness gating for Australian public-practice workpaper packs (BAS, IAS, month-end, year-end).
 - **Control basis**: Required-artefact completeness, self-review assertions and contradictions, BAS reporting method and submission stage metadata, open-item blocking, trial-balance integrity, GST 1A/1B tie-out and roll-forward, PAYG withholding tie-out, declared bank account reconciliation coverage, year-end tie-out matrix and computed statement mapping and prior-finding repeats.
-- **Manager evaluation**: [evaluation/manager_review_gate/README.md](https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/review-ready-gate/evaluation/manager_review_gate/README.md)
-- **Missing evidence evaluation**: [evaluation/missing_evidence/README.md](https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/review-ready-gate/evaluation/missing_evidence/README.md) (absent, empty, wrong-period and edited evidence; practitioner review pending)
+- **Manager evaluation**: [evaluation/manager_review_gate/README.md](https://github.com/ryanduguid/MonthEndgame/blob/main/packages/review-ready-gate/evaluation/manager_review_gate/README.md)
+- **Missing evidence evaluation**: [evaluation/missing_evidence/README.md](https://github.com/ryanduguid/MonthEndgame/blob/main/packages/review-ready-gate/evaluation/missing_evidence/README.md) (absent, empty, wrong-period and edited evidence; practitioner review pending)
 
 ## Core modules
 - `src/engine.rs`: Builds `READY`, `NOT_READY` or `BLOCKED` packs.
@@ -28,4 +28,4 @@ for the feature-gated frozen baseline comparison; the runtime has no Python API.
 1. **Gate, not review.** A `READY` pack may enter manager review. The tool does not decide that the work is correct.
 2. **Acknowledgement never changes status.** A review note records that a human looked; it cannot flip `NOT_READY` or `BLOCKED` to `READY`.
 3. **No operational authority.** The package does not post journals, lodge returns, or connect to Xero.
-4. **Sibling tools.** Trial-balance variance review remains [Monthly Close Controls](https://github.com/ryanduguid/accounting-review-pipeline/tree/main/packages/monthly-close-control-plane). This gate sits upstream of that pack.
+4. **Sibling tools.** Trial-balance variance review remains [Monthly Close Controls](https://github.com/ryanduguid/MonthEndgame/tree/main/packages/monthly-close-control-plane). This gate sits upstream of that pack.

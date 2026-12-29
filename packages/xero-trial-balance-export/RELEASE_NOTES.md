@@ -1,3 +1,17 @@
+# v1.0.5
+
+Replace both `export-tb` and `xero-tb-auth` from the verified GitHub release.
+The last PyPI version remains 1.0.3. Version 1.0.4 was tagged but never
+published. A macOS test now allows the file lock time to clear after a failed
+refresh. The runtime timeout is unchanged.
+
+- The check that Git ignores the output no longer follows an inherited `GIT_DIR`,
+  `GIT_WORK_TREE`, `GIT_INDEX_FILE` or similar variable. Before, a run started from
+  a Git hook could read another repository's rules or index and write an export into
+  a checkout that does not ignore it.
+- Checking a JSON object for duplicate keys now takes time proportional to its
+  number of keys, not to the square of it. Refusals are unchanged.
+
 # v1.0.3
 
 `export-tb` and `xero-tb-auth` behave as in 1.0.2: the Rust source is unchanged.
@@ -23,11 +37,6 @@
 - Or run `pip install xero-trial-balance-export==1.0.3`. Coming from the Python 0.1.15, run `xero-tb-auth` once afterwards: the export now also needs the read-only `accounting.settings.read` scope.
 - Once [crates.io](https://crates.io/crates/xero-trial-balance-export) lists 1.0.3, `cargo install --locked xero-trial-balance-export --version 1.0.3` builds and installs both commands.
 - The token cache, `.env` settings and CSV and manifest formats carry over from 1.0.2 unchanged.
-
-# Unreleased
-
-- Checking a JSON object for duplicate keys now takes time proportional to its
-  number of keys, not to the square of it. Refusals are unchanged.
 
 # v1.0.2
 

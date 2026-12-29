@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 
+use crate::disclosure::LICENCE_NOTICE;
 use crate::pytext;
 
 struct Opt {
@@ -276,11 +277,6 @@ fn main_usage(prog: &str, t: &Theme) -> String {
         t,
     )
 }
-
-const LICENCE_NOTICE: &str = "\n\
-    Copyright 2026 Ryan Duguid. No warranty.\n\
-    AGPL-3.0-or-later with additional terms (see NOTICE).\n\
-    Licence: https://github.com/ryanduguid/accounting-review-pipeline/blob/main/packages/evatt/LICENSE\n";
 
 fn main_help(prog: &str, t: &Theme) -> String {
     let mut positional: Vec<Row> = vec![(2, coloured(&choices(), t.action, t), None)];
@@ -558,7 +554,7 @@ fn parse_command(prog: &str, args: &[String], extras: &mut Vec<String>) -> Resul
                                 ),
                             ));
                         }
-                        return Err(Exit::Help(format!("{}\n", crate::disclosure::VERSION)));
+                        return Err(Exit::Help(format!("evatt {}\n", crate::disclosure::VERSION)));
                     }
                     help_or_error(flag, explicit).map_err(|m| main_exit(prog, m))?;
                     return Err(Exit::Help(main_help(prog, argtheme::theme(Stream::Stdout))));
@@ -577,7 +573,6 @@ fn parse_command(prog: &str, args: &[String], extras: &mut Vec<String>) -> Resul
     }
 }
 
-/// argparse's invalid-choice message, with Python 3.15's close-match suggestion.
 fn invalid_choice(token: &str) -> String {
     let names: Vec<&'static str> = COMMANDS.iter().map(|c| c.name).collect();
     let quoted: Vec<String> = names.iter().map(|n| pytext::repr(n)).collect();

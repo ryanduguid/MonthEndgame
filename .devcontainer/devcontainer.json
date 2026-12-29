@@ -1,5 +1,5 @@
 {
-  "name": "accounting-review-pipeline",
+  "name": "MonthEndgame",
   "image": "mcr.microsoft.com/devcontainers/python:3-3.14-bookworm",
   "features": {
     "ghcr.io/devcontainers/features/rust:1": {}

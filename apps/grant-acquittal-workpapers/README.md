@@ -7,8 +7,8 @@ cargo run --locked --release --bin grant-workpaper -- --input examples/two-grant
 cargo test --locked
 ```
 
-Run these commands from `apps/grant-acquittal-workpapers` in an
-accounting-review-pipeline checkout; the output folder above sits beside that
+Run these commands from `apps/grant-acquittal-workpapers` in a
+MonthEndgame checkout; the output folder above sits beside that
 checkout. The fabricated example returns
 REVIEW (exit 2) and saves 5 review items. RECONCILED exits 0 and malformed input
 exits 1. These describe the supplied arithmetic and evidence, never grant
@@ -215,7 +215,7 @@ It also runs Ruff with a pinned version on those tools. Local lint uses
 script on generated inputs, mutated CSV and JSON, output paths and command lines:
 
 Use `grant_workpaper.py` from the immutable
-[pre-port commit](https://github.com/ryanduguid/accounting-review-pipeline/blob/89cebd44f4b6ec276882cd69277935fa3ba980bc/apps/grant-acquittal-workpapers/grant_workpaper.py).
+[pre-port commit](https://github.com/ryanduguid/MonthEndgame/blob/89cebd44f4b6ec276882cd69277935fa3ba980bc/apps/grant-acquittal-workpapers/grant_workpaper.py).
 CI extracts that script and runs 1,500 cases with seed `20261012` on Linux and
 Windows under Python 3.15, retaining native child coverage. The comparator
 normalises program names (with the indent of wrapped usage lines under them),
