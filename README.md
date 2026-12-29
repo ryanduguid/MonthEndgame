@@ -12,50 +12,34 @@
 [![tests](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml)
 [![Codecov](https://codecov.io/gh/ryanduguid/MonthEndgame/graph/badge.svg)](https://codecov.io/gh/ryanduguid/MonthEndgame)
 [![Mutation score (decimal arithmetic)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2FMonthEndgame%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
-[![CodeQL](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml)
 [![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=ryanduguid_accounting-review-pipeline&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ryanduguid_accounting-review-pipeline)
 [![Codacy code quality](https://app.codacy.com/project/badge/Grade/361fa65bc2ac4e9eb812e761b0f4e227)](https://app.codacy.com/gh/ryanduguid/MonthEndgame/dashboard)<br>
+[![SLSA build provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/MonthEndgame/attestations)
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/ryanduguid/MonthEndgame.svg)](https://scorecard.dev/viewer/?uri=github.com/ryanduguid/MonthEndgame)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15430/badge)](https://www.bestpractices.dev/projects/15430)
-[![SLSA provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/MonthEndgame/attestations)
-[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/MonthEndgame/releases)<br>
+[![CodeQL](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml)
 [![Weekly dependency audit](https://github.com/ryanduguid/MonthEndgame/actions/workflows/dependency-audit-weekly.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/dependency-audit-weekly.yml)
-[![Dependency status](https://deps.rs/repo/github/ryanduguid/MonthEndgame/status.svg?path=packages/monthly-close-control-plane)](https://deps.rs/repo/github/ryanduguid/MonthEndgame?path=packages/monthly-close-control-plane)
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/MonthEndgame/releases)
+[![Dependency status](https://deps.rs/repo/github/ryanduguid/MonthEndgame/status.svg?path=packages/monthly-close-control-plane)](https://deps.rs/repo/github/ryanduguid/MonthEndgame?path=packages/monthly-close-control-plane)<br>
 [![licence: AGPL-3.0-or-later](.github/assets/badges/licence.svg)](LICENSE)
 [![Open in GitHub Codespaces](.github/assets/badges/github.svg)](https://codespaces.new/ryanduguid/MonthEndgame)
 
-[Benchmark](#detection-benchmark) · [Install](#install) · [Sample pack](#reproduce-the-sample-pack) · [Review packs](#review-pack-contract) · [Statuses](#status-contract) · [Exit codes](#exit-code-contract) · [Release checks](#release-checks) · [Development](#development) · [Licence](#licence)
+[Benchmark](#detection-benchmark) · [Install](#install) · [Sample pack](#reproduce-the-sample-pack) · [Review packs](#review-pack-contract) · [Statuses](#status-contract) · [Exit codes](#exit-code-contract) · [Release checks](#release-checks) · [Development](#development) · [Limits](#limits) · [Questions](#frequently-asked-questions) · [Licence](#licence)
 
 </div>
 
-MonthEndgame is a set of 8 independently versioned components that
-carry an Australian month end from a Xero export to a reviewable pack, for accountants
-and reviewers in public practice. It was called `accounting-review-pipeline` until
-December 2026, and links to the old name redirect here.
+MonthEndgame is open source month-end close software for Australian accountants and reviewers in public practice. It checks a Xero trial balance export and the supporting workpapers, then writes an exception report and review pack for a person to work through.
 
-The components are a read-only trial balance exporter, deterministic close controls, a
-workpaper readiness gate, a ledger review gate, an Excel toolkit, a Power BI project,
-grant acquittal workpapers and evatt, a local pseudonymisation tool. Local files and
-commands join them, not a shared runtime, and each keeps its own distribution name,
-version, licence and command.
+- **Local review:** the pack checks and other review components work offline on files you supply. Only the read-only Xero trial balance exporter uses Xero OAuth/API.
+- **Measured:** the close controls raised all 22 conditions planted inside their contracts, with 0 false alarms. They stayed silent on 13 documented blind spots, and recall on real ledgers [has not been measured](#detection-benchmark).
+- **Repeatable:** the same build and inputs write byte-identical packs, with SHA-256 digests of the inputs.
+- **Verifiable:** `close-control` and `review-ready` have executables for Linux, macOS and Windows, with signed `SHA256SUMS` and provenance.
 
-The components produce exception reports and review packs for an accountant to work through.
-The read-only Xero trial-balance exporter is the only component that uses Xero OAuth/API:
-it validates movement and YTD totals before writing its CSV and refuses to export a trial
-balance that does not tie (see its [README](packages/xero-trial-balance-export/README.md)).
-The pack checks and other review components are offline and operate on supplied local files,
-refusing malformed input rather than guessing. The Workpaper Review Gate flags a pack as not
-ready when required evidence or checks fail (and as blocked on integrity or safety failures).
-Readiness is a review flag, not an approval or workflow block; none of the components approves
-a close, locks a period or lodges anything.
-
-For a Xero Activity Statement transaction GST review, use the
-[BAS skill and transaction procedure](https://github.com/ryanduguid/australian-accounting-skills/blob/main/docs/bas-walkthrough.md#transaction-gst-review-in-codex-chatgpt-or-copilot).
-Account for supplied rows and establish supply treatment, buyer entitlement and
-attribution separately. The BAS readiness gate checks pack evidence and the GST
-control tie-out; it does not classify transaction tax treatment. Equal ledger
-and statement errors can still reconcile. Carry unresolved transaction findings
-to the authorised reviewer alongside the gate result.
+The 8 components are the exporter, deterministic close controls, a workpaper readiness gate, a
+ledger review gate, an Excel toolkit, a Power BI project, grant acquittal workpapers and evatt, a
+local pseudonymisation tool. Local files and commands join them, not a shared runtime, and each
+keeps its own distribution name, version, licence and command. None approves a close, locks a
+period or lodges anything: see [Limits](#limits).
 
 **Start here:** [review-pack contract](#review-pack-contract) ·
 [status meanings](#status-contract) ·
@@ -97,7 +81,7 @@ The counts check each control against its own contract, written by the same auth
 
 ## Install
 
-In Claude Code, add this repository as a plugin marketplace and install the `close-review` skill:
+In Claude Code, add this repository as a plugin marketplace and install the `close-review` skill. The marketplace keeps the repository's former name, `accounting-review-pipeline`, used until December 2026; links to the old name redirect here.
 
 ```text
 /plugin marketplace add ryanduguid/MonthEndgame
@@ -374,7 +358,29 @@ by path. Tag the current `main` commit once its run is green; a successful run
 for an older commit is not evidence for the release. Tags and publication still
 require explicit approval.
 
+## Limits
+
+- **Trial balance export:** the exporter validates movement and YTD totals before writing its CSV and
+  refuses to export a trial balance that does not tie (see its
+  [README](packages/xero-trial-balance-export/README.md)).
+- **Malformed input:** the offline components refuse it rather than guessing.
+- **Readiness:** the Workpaper Review Gate flags a pack as not ready when required evidence or checks
+  fail (and as blocked on integrity or safety failures). Readiness is a review flag, not an approval
+  or workflow block.
+
+For a Xero Activity Statement transaction GST review, use the
+[BAS skill and transaction procedure](https://github.com/ryanduguid/australian-accounting-skills/blob/main/docs/bas-walkthrough.md#transaction-gst-review-in-codex-chatgpt-or-copilot).
+Account for supplied rows and establish supply treatment, buyer entitlement and
+attribution separately. The BAS readiness gate checks pack evidence and the GST
+control tie-out; it does not classify transaction tax treatment. Equal ledger
+and statement errors can still reconcile. Carry unresolved transaction findings
+to the authorised reviewer alongside the gate result.
+
 ## Alternatives
+
+Choose MonthEndgame for repeatable close checks on local files, with a pack that a person or script
+can act on. It does not fit if you want bookkeeping, automatic journals, lodgement or a hosted
+service, and a general spreadsheet may be enough for a small, one-off close.
 
 MonthEndgame's close controls read local trial balance exports and, for `drivers`,
 `classify` and `reconcile`, supplied transactions. None of those 3 commands is a journal-level
@@ -393,8 +399,25 @@ through Xero OAuth/API. Xero's own tools cover nearby ground (each read on the d
   publishes how many seeded cases each control detects and misses
   ([Detection benchmark](packages/monthly-close-control-plane/README.md#detection-benchmark)), and writes
   its pack as local files.
-- [XeroAPI/xero-mcp-server](https://github.com/XeroAPI/xero-mcp-server) (read 5 November 2026): the MCP server from
-  Xero's developer organisation, for agents working directly with Xero.
+- The MCP server from Xero's developer organisation (read 5 November 2026) is for agents working
+  directly with Xero.
+
+## Frequently asked questions
+
+**How do I check a Xero trial balance at month end?**
+Export the current and prior trial balances as CSV and run `close-control review` on them. It writes a summary, the exceptions and draft client questions, and exits 2 when something needs review.
+
+**Does it connect to Xero or change my ledger?**
+Only the trial balance exporter connects to Xero, and it is read-only. The other components read local files, and none posts a journal.
+
+**Can it approve or lock a month-end close?**
+No, a human reviewer decides whether the close is acceptable. `PASS` means that no configured exception requires review, and it says nothing about controls that did not run.
+
+**Will it find every error in the accounts?**
+No, equal ledger and statement errors can still reconcile, and the benchmark's 13 documented blind spots go undetected. Read the [benchmark and its caveat](#detection-benchmark).
+
+**Can I use it with an AI assistant?**
+Yes, the `close-review` skill installs in Claude Code and can be copied into another agent's skills directory. It needs `close-control` installed, uses no network itself and never approves or posts anything.
 
 ## Development
 
