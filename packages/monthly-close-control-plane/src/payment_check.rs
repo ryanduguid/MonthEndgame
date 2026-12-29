@@ -23,7 +23,7 @@ use crate::{
 };
 use num_traits::ToPrimitive;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fmt::Write as _,
     path::Path,
 };
@@ -988,31 +988,30 @@ fn match_callback<'a>(
     detail: &AbaDetail,
     ctx: &EvalCtx<'a>,
 ) -> (&'static str, Option<&'a CallbackEntry>) {
-    let related: Vec<&CallbackEntry> = ctx
-        .callbacks
+    let by_payee = ctx
+        .callback_index
+        .by_payee
+        .get(detail.payee_key.as_str())
+        .map_or(&[][..], Vec::as_slice);
+    let by_tuple = ctx
+        .callback_index
+        .by_tuple
+        .get(detail.destination_tuple_sha256.as_str())
+        .map_or(&[][..], Vec::as_slice);
+    if by_payee
         .iter()
-        .filter(|c| {
-            c.payee_key == detail.payee_key
-                || c.destination_tuple_sha256 == detail.destination_tuple_sha256
-        })
-        .collect();
-    if related.iter().any(|c| c.revoked) {
+        .chain(by_tuple)
+        .any(|&idx| ctx.callbacks[idx].revoked)
+    {
         return ("revoked", None);
     }
-    let same_tuple = related
-        .iter()
-        .filter(|c| c.destination_tuple_sha256 == detail.destination_tuple_sha256)
-        .count();
-    if same_tuple > 1 {
+    if by_tuple.len() > 1 {
         return ("conflicting_callbacks", None);
     }
     let mut best: Option<(&'static str, u8)> = None;
-    let mut verified: Option<&CallbackEntry> = None;
-    for cb in related
-        .iter()
-        .copied()
-        .filter(|c| c.payee_key == detail.payee_key)
-    {
+    let mut verified: Option<&'a CallbackEntry> = None;
+    for &idx in by_payee {
+        let cb = &ctx.callbacks[idx];
         match classify_callback(cb, detail, ctx) {
             Ok(()) => verified = Some(cb),
             Err((label, rank)) if best.is_none_or(|(_, r)| rank > r) => {
@@ -1022,12 +1021,7 @@ fn match_callback<'a>(
         }
     }
     if let Some(cb) = verified {
-        if related
-            .iter()
-            .filter(|c| c.payee_key == detail.payee_key)
-            .count()
-            > 1
-        {
+        if by_payee.len() > 1 {
             return ("conflicting_callbacks", None);
         }
         return ("verified", Some(cb));
@@ -1086,9 +1080,30 @@ fn check_baseline_identity(entry: &BaselineEntry, lodgement_ref: &str) -> Identi
     }
 }
 
+struct CallbackIndex<'a> {
+    by_payee: HashMap<&'a str, Vec<usize>>,
+    by_tuple: HashMap<&'a str, Vec<usize>>,
+}
+
+impl<'a> CallbackIndex<'a> {
+    fn new(callbacks: &'a [CallbackEntry]) -> Self {
+        let mut by_payee: HashMap<&'a str, Vec<usize>> = HashMap::new();
+        let mut by_tuple: HashMap<&'a str, Vec<usize>> = HashMap::new();
+        for (idx, cb) in callbacks.iter().enumerate() {
+            by_payee.entry(cb.payee_key.as_str()).or_default().push(idx);
+            by_tuple
+                .entry(cb.destination_tuple_sha256.as_str())
+                .or_default()
+                .push(idx);
+        }
+        Self { by_payee, by_tuple }
+    }
+}
+
 struct EvalCtx<'a> {
     baseline: &'a BTreeMap<String, BaselineEntry>,
     callbacks: &'a [CallbackEntry],
+    callback_index: &'a CallbackIndex<'a>,
     aba_sha256: &'a str,
     baseline_sha256: &'a str,
     batch_date_ord: i32,
@@ -2020,9 +2035,11 @@ pub fn run_from_strs(
     let baseline_sha256 = crate::sha256(baseline_raw.as_bytes());
     let callbacks_sha256 = callbacks_raw.map(|raw| compute_file_sha256(&digest_key, raw));
     let secrets = collect_sensitive_tokens(&aba, &baseline);
+    let callback_index = CallbackIndex::new(&callbacks);
     let ctx = EvalCtx {
         baseline: &baseline,
         callbacks: &callbacks,
+        callback_index: &callback_index,
         aba_sha256: &aba_sha256,
         baseline_sha256: &baseline_sha256,
         batch_date_ord: isodate::ordinal(aba.header.processing_date),
@@ -2125,6 +2142,17 @@ fn check_callbacks_fresh(
     as_of_utc_secs: i64,
 ) -> Result<bool> {
     let callbacks = parse_callbacks(cb_raw)?;
+    let valid_tuples: HashSet<&str> = callbacks
+        .iter()
+        .filter(|cb| {
+            !cb.revoked
+                && cb.expires_at_date_ord >= batch_ord
+                && cb.timestamp_utc_secs <= cb.expires_at_utc_secs
+                && cb.timestamp_utc_secs <= as_of_utc_secs
+                && as_of_utc_secs <= cb.expires_at_utc_secs
+        })
+        .map(|cb| cb.destination_tuple_sha256.as_str())
+        .collect();
     let records = doc
         .get("records")
         .and_then(Json::as_array)
@@ -2139,15 +2167,7 @@ fn check_callbacks_fresh(
                 .and_then(Json::as_pystr)
                 .and_then(pyjson::PyStr::to_utf8)
                 .ok_or("artifact verified record missing destination_tuple_sha256")?;
-            let ok = callbacks.iter().any(|cb| {
-                !cb.revoked
-                    && cb.destination_tuple_sha256 == tuple_sha
-                    && cb.expires_at_date_ord >= batch_ord
-                    && cb.timestamp_utc_secs <= cb.expires_at_utc_secs
-                    && cb.timestamp_utc_secs <= as_of_utc_secs
-                    && as_of_utc_secs <= cb.expires_at_utc_secs
-            });
-            if !ok {
+            if !valid_tuples.contains(tuple_sha.as_str()) {
                 return Ok(false);
             }
         }
@@ -3923,5 +3943,186 @@ mod tests {
             !pyjson::dumps(&valid.json, false).contains("12-09")
                 && !pyjson::dumps(&fail_closed.json, false).contains("12-09")
         );
+    }
+
+    fn naive_match_callback<'a>(
+        detail: &AbaDetail,
+        ctx: &EvalCtx<'a>,
+    ) -> (&'static str, Option<&'a CallbackEntry>) {
+        let mut same_tuple = 0usize;
+        let mut same_payee = 0usize;
+        let mut best: Option<(&'static str, u8)> = None;
+        let mut verified: Option<&CallbackEntry> = None;
+        for cb in ctx.callbacks {
+            let tuple_hit = cb.destination_tuple_sha256 == detail.destination_tuple_sha256;
+            let payee_hit = cb.payee_key == detail.payee_key;
+            if !tuple_hit && !payee_hit {
+                continue;
+            }
+            if cb.revoked {
+                return ("revoked", None);
+            }
+            same_tuple += usize::from(tuple_hit);
+            if payee_hit {
+                same_payee += 1;
+                match classify_callback(cb, detail, ctx) {
+                    Ok(()) => verified = Some(cb),
+                    Err((label, rank)) if best.is_none_or(|(_, r)| rank > r) => {
+                        best = Some((label, rank));
+                    }
+                    Err(_) => {}
+                }
+            }
+        }
+        if same_tuple > 1 || (verified.is_some() && same_payee > 1) {
+            return ("conflicting_callbacks", None);
+        }
+        if let Some(cb) = verified {
+            return ("verified", Some(cb));
+        }
+        (best.map_or("none", |(label, _)| label), None)
+    }
+
+    fn test_detail(payee: &str, tuple: &str) -> AbaDetail {
+        let (bsb, acct) = (syn_bsb("062", "000"), syn_acct("100", "200300"));
+        let (trace_bsb, trace_acct) = (syn_bsb("032", "001"), syn_acct("990", "880770"));
+        AbaDetail {
+            line_number: 2,
+            record_index: 0,
+            bsb,
+            account_number: acct,
+            indicator: " ".into(),
+            tx_code: "50".into(),
+            is_credit: true,
+            amount_cents: 100,
+            account_title: payee.into(),
+            payee_key: payee.into(),
+            lodgement_ref: "REF".into(),
+            trace_bsb,
+            trace_account: trace_acct,
+            remitter: "REM".into(),
+            withholding_tax_cents: 0,
+            bank_detail_sha256: "b".repeat(64),
+            destination_tuple_sha256: tuple.into(),
+            trace_bank_detail_sha256: "c".repeat(64),
+        }
+    }
+
+    fn test_cb(id: &str, payee: &str, tuple: &str, revoked: bool, exp_ord: i32) -> CallbackEntry {
+        CallbackEntry {
+            callback_id: id.into(),
+            payee_key: payee.into(),
+            destination_tuple_sha256: tuple.into(),
+            batch_sha256: "1".repeat(64),
+            baseline_sha256: "2".repeat(64),
+            practitioner: "PRAC".into(),
+            timestamp: "2026-12-08T12:00:00Z".into(),
+            timestamp_utc_secs: 100,
+            expires_at: "2026-12-10T12:00:00Z".into(),
+            expires_at_utc_secs: 300,
+            expires_at_date_ord: exp_ord,
+            revoked,
+            note: None,
+            metadata_valid: true,
+        }
+    }
+
+    fn parity_callbacks() -> Vec<CallbackEntry> {
+        let mut cbs = vec![
+            test_cb("cb-ok", "p-ok", "t-ok", false, 20),
+            test_cb("cb-rev-tuple", "other", "t-rev", true, 20),
+            test_cb("cb-rev-payee", "p-rev-p", "t-other", true, 20),
+            test_cb("cb-dup-t1", "p-t1", "t-dup", false, 20),
+            test_cb("cb-dup-t2", "p-t2", "t-dup", false, 20),
+            test_cb("cb-dup-p1", "p-dup", "t-p1", false, 20),
+            test_cb("cb-dup-p2", "p-dup", "t-p2", false, 5),
+            test_cb("cb-inv-p1", "p-inv", "t-inv1", false, 5),
+            test_cb("cb-inv-p2", "p-inv", "t-inv2", false, 5),
+            test_cb("cb-tuple-only", "other-p", "t-only", false, 20),
+        ];
+        for i in 0..250 {
+            cbs.push(test_cb(
+                &format!("cb-{i}"),
+                &format!("payee-{i}"),
+                &format!("tuple-{i}"),
+                false,
+                20,
+            ));
+        }
+        cbs
+    }
+
+    #[test]
+    fn callback_index_matches_naive_scan_across_statuses_and_scale() {
+        let cbs = parity_callbacks();
+        let baseline = BTreeMap::new();
+        let secrets: Vec<String> = Vec::new();
+        let cb_idx = CallbackIndex::new(&cbs);
+        let aba_sha = "1".repeat(64);
+        let base_sha = "2".repeat(64);
+        let ctx = EvalCtx {
+            baseline: &baseline,
+            callbacks: &cbs,
+            callback_index: &cb_idx,
+            aba_sha256: &aba_sha,
+            baseline_sha256: &base_sha,
+            batch_date_ord: 10,
+            as_of_utc_secs: 200,
+            secrets: &secrets,
+        };
+        let details = [
+            test_detail("p-ok", "t-ok"),
+            test_detail("p-rev", "t-rev"),
+            test_detail("p-rev-p", "t-none"),
+            test_detail("p-t1", "t-dup"),
+            test_detail("p-dup", "t-p1"),
+            test_detail("p-inv", "t-inv1"),
+            test_detail("diff-p", "t-only"),
+            test_detail("payee-249", "tuple-249"),
+            test_detail("absent", "absent"),
+        ];
+        for d in &details {
+            let (got_st, got_cb) = match_callback(d, &ctx);
+            let (exp_st, exp_cb) = naive_match_callback(d, &ctx);
+            assert_eq!(got_st, exp_st);
+            assert_eq!(
+                got_cb.map(|c| c.callback_id.as_str()),
+                exp_cb.map(|c| c.callback_id.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn check_callbacks_fresh_handles_large_valid_and_revoked_batches() {
+        let count = 250usize;
+        let tuples: Vec<String> = (0..count).map(|i| format!("{i:064x}")).collect();
+        let records: Vec<Json> = tuples
+            .iter()
+            .map(|t| {
+                Json::object([
+                    ("callback_status", Json::str("verified")),
+                    ("destination_tuple_sha256", Json::str(t)),
+                ])
+            })
+            .collect();
+        let doc = Json::object([("records", Json::Array(records))]);
+        let batch_ord = isodate::ordinal(isodate::Date::new(2026, 12, 9).unwrap());
+        let (_, as_of_secs) = parse_iso8601_utc("2026-12-09T12:00:00Z", "t", "t").unwrap();
+        let make_cb = |revoked_last: bool| {
+            let items: Vec<Json> = tuples
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    cb_item(
+                        (&format!("cb-{i}"), "PRAC", revoked_last && i + 1 == count),
+                        ("2026-12-08T12:00:00Z", "2026-12-10T12:00:00Z"),
+                        (t, &"1".repeat(64), &"2".repeat(64)),
+                    )
+                })
+                .collect();
+            mk_callbacks(items)
+        };
+        assert!(check_callbacks_fresh(&doc, batch_ord, &make_cb(false), as_of_secs).unwrap());
+        assert!(!check_callbacks_fresh(&doc, batch_ord, &make_cb(true), as_of_secs).unwrap());
     }
 }
