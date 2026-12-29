@@ -4079,10 +4079,10 @@ fn duplicate_looking_suggestions() -> Json {
 fn with_subgroup_suggestions(request: &Json, expected: &Json) -> Result<Option<Json>> {
     let name = request.at("name");
     let rendered = name.is_str("render-reconcile-duplicate-looking");
-    if !rendered && !name.is_str("reconcile-duplicate-looking") {
-        return Ok(None);
-    }
-    let Some(result) = expected.get("ok") else {
+    let Some(result) = expected
+        .get("ok")
+        .filter(|_| rendered || name.is_str("reconcile-duplicate-looking"))
+    else {
         return Ok(None);
     };
     let mut pack = if rendered {
