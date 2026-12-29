@@ -61,8 +61,8 @@ record.
 
     ```bash
     git fetch origin main
-    git tag -s evatt/v1.0.0 -m "evatt/v1.0.0" origin/main
-    git push origin evatt/v1.0.0
+    git tag -s evatt/v1.0.1 -m "evatt/v1.0.1" origin/main
+    git push origin evatt/v1.0.1
     ```
 
 The workflow runs `cargo test --locked` and builds `evatt` with
@@ -157,7 +157,7 @@ carry that name, so a check by the new name refuses them. The recipe pins the ow
 and the tagged commit instead, which the rename does not change:
 
 ```bash
-tag=evatt/v1.0.0
+tag=evatt/v1.0.1
 repo=ryanduguid/MonthEndgame
 version="${tag#evatt/v}"
 asset="evatt-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip

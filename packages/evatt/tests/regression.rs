@@ -214,7 +214,11 @@ fn evaluate(row: &Json) -> Json {
 
 #[test]
 fn original_python_core_vectors() {
-    let corpus = pyjson::loads(include_str!("fixtures/python-0.2.0.json")).unwrap();
+    // The recorder pinned this field to 1.0.0. Keep the original vectors intact.
+    let version = |v: &str| string(encoded(format!(r#""tool_version": "{v}""#).as_bytes()).at("hex"));
+    let vectors =
+        include_str!("fixtures/python-0.2.0.json").replace(&version("1.0.0"), &version(env!("CARGO_PKG_VERSION")));
+    let corpus = pyjson::loads(&vectors).unwrap();
     let mut failures = Vec::new();
     for (i, row) in list(&corpus).iter().enumerate() {
         let got = evaluate(row);

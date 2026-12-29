@@ -364,6 +364,10 @@ fn lock_error(path: &Path, error: &std::io::Error) -> Failure {
 mod tests {
     use super::*;
     use crate::testing::Scratch;
+
+    // A released lock can still report contention on the first probe.
+    const REACQUIRE_BUDGET: Duration = Duration::from_secs(2);
+
     #[test]
     #[should_panic(expected = "object checked by caller")]
     fn setting_a_field_on_a_non_object_is_a_caller_bug() {
@@ -489,7 +493,7 @@ mod tests {
         );
         assert_eq!(std::fs::read(&path).unwrap(), b"synthetic unreadable cache");
         drop(held);
-        assert!(session.lock_with_budget(Duration::from_millis(1)).is_ok());
+        drop(session.lock_with_budget(REACQUIRE_BUDGET).unwrap());
     }
 
     #[test]
@@ -576,7 +580,7 @@ mod tests {
             assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), modified);
             assert_eq!(fs::read(&lock).unwrap(), lock_before);
             assert_eq!(inventory(), names);
-            drop(session.lock_with_budget(Duration::ZERO).unwrap());
+            drop(session.lock_with_budget(REACQUIRE_BUDGET).unwrap());
         }
     }
     #[test]

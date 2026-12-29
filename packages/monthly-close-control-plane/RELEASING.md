@@ -66,8 +66,8 @@ tag only with the owner's explicit approval for that release.
 
     ```bash
     git fetch origin main
-    git tag -s monthly-close-control-plane/v2.1.0 -m "monthly-close-control-plane/v2.1.0" origin/main
-    git push origin monthly-close-control-plane/v2.1.0
+    git tag -s monthly-close-control-plane/v2.2.0 -m "monthly-close-control-plane/v2.2.0" origin/main
+    git push origin monthly-close-control-plane/v2.2.0
     ```
 
     Merge nothing to `main` from the tag push until the run's
@@ -186,7 +186,7 @@ carry that name, so a check by the new name refuses them. The recipe pins the ow
 and the tagged commit instead, which the rename does not change:
 
 ```bash
-tag=monthly-close-control-plane/v2.1.0
+tag=monthly-close-control-plane/v2.2.0
 repo=ryanduguid/MonthEndgame
 version="${tag#monthly-close-control-plane/v}"
 asset="monthly-close-control-plane-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip

@@ -126,8 +126,8 @@ apply step 4.
 
     ```bash
     git fetch origin main
-    git tag -s xero-trial-balance-export/v1.0.3 -m "xero-trial-balance-export/v1.0.3" origin/main
-    git push origin xero-trial-balance-export/v1.0.3
+    git tag -s xero-trial-balance-export/v1.0.5 -m "xero-trial-balance-export/v1.0.5" origin/main
+    git push origin xero-trial-balance-export/v1.0.5
     ```
 
 The workflow runs `cargo test --locked` and builds both commands with
@@ -160,7 +160,7 @@ carry that name, so a check by the new name refuses them. The recipe pins the ow
 and the tagged commit instead, which the rename does not change:
 
 ```bash
-tag=xero-trial-balance-export/v1.0.3
+tag=xero-trial-balance-export/v1.0.5
 repo=ryanduguid/MonthEndgame
 version="${tag#xero-trial-balance-export/v}"
 asset="xero-trial-balance-export-${version}-x86_64-unknown-linux-musl.tar.gz"  # or -x86_64-pc-windows-msvc.zip
