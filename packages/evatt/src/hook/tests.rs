@@ -259,7 +259,7 @@ fn a_label_glued_to_a_digit_or_letter_is_read() {
 }
 
 #[test]
-fn a_label_with_a_plural_or_number_word_glued_after_it_is_read() {
+fn a_label_with_a_plural_number_or_id_word_glued_after_it_is_read() {
     let mut rows = Vec::new();
     for label in [
         "TFN",
@@ -270,12 +270,38 @@ fn a_label_with_a_plural_or_number_word_glued_after_it_is_read() {
         "business number",
         "company number",
     ] {
-        for after in ["s", "Number", "_no", "No", "nos", "num", "Numbers"] {
+        for after in ["s", "Number", "_no", "No", "nos", "num", "Numbers", "Id", "Ids"] {
             rows.push((format!("{label}{after}: 12345678 x"), "12345678"));
             rows.push((format!("12345678 ({label}{after})"), "12345678"));
         }
     }
     rows.push((r#"{"clientTfnNumber":"12345678"}"#.into(), "12345678"));
+    rows.push(("tfnId: 12345678".into(), "12345678"));
+    rows.push(("abnIds: 12.345.678.901".into(), "12.345.678.901"));
+    // Dotted checksum-invalid forms bypass `redact::label_near`, proving every
+    // suffix in `LABEL_SUFFIXES` matches `patterns::GLUED` across all 4 hook kinds.
+    for (label, kind, number) in [
+        ("TFN", "tfn", "12.345.678"),
+        ("ABN", "abn", "12.345.678.901"),
+        ("ACN", "acn", "123.456.781"),
+        ("Medicare", "medicare", "1234.56789.0"),
+    ] {
+        for suffix in crate::redact::LABEL_SUFFIXES {
+            for case in [suffix.to_string(), suffix.to_ascii_uppercase()] {
+                let text = format!("{label}{case}: {number}");
+                let (spans, ambiguous) = crate::patterns::labelled_and_ambiguous_of(&text, &[kind]).unwrap();
+                assert!(!spans.is_empty() || !ambiguous.is_empty(), "GLUED missed {text:?}");
+                rows.push((text, number));
+            }
+        }
+    }
+    for rejected in ["tfnIdentifier: 12.345.678", "tfnotes: 12.345.678"] {
+        let (spans, ambiguous) = crate::patterns::labelled_and_ambiguous_of(rejected, &["tfn"]).unwrap();
+        assert!(
+            spans.is_empty() && ambiguous.is_empty(),
+            "GLUED matched {rejected:?}: {spans:?} {ambiguous:?}"
+        );
+    }
     assert_identifiers_masked(&rows.iter().map(|(input, id)| (input.as_str(), *id)).collect::<Vec<_>>());
 }
 
@@ -1068,13 +1094,17 @@ const CLEAR: &[&str] = &[
     "batch 12345678",
     "invoice 123456789",
     "ref 1111111111 paid",
-    // A word that starts with a label but goes on past a plural or number word.
+    // A word that starts with a label but goes on past a plural, number or id word.
     "abnormal 12345678",
     "acne 12345678",
     "tax filer 12345678",
     "tfnotes 12345678",
-    "tfnId: 12345678",
-    "TFNs: 12.345.678",
+    "tfnIdentifier: 12345678",
+    "tfnIdentifier: 12.345.678",
+    "acid 12345678",
+    "valid 12345678",
+    "placid 12345678",
+    "void 12345678",
     // Residues: groups split by a field delimiter, 2 spaces or a comma out of
     // comma form; an unusual grouping outside a cell; a TFN inside a longer
     // number printed in groups; digits glued to a placeholder.

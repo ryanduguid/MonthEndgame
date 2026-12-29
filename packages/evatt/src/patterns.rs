@@ -8,6 +8,7 @@
 
 use crate::{pytext, regexes};
 use fancy_regex::{Captures, Regex};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, OnceLock};
 
@@ -16,7 +17,7 @@ pub type Result<T> = std::result::Result<T, String>;
 /// The backtrack budget every evatt regex runs under; exhausting it refuses the run.
 pub const BACKTRACK_LIMIT: usize = 100_000_000;
 
-type PatternTable = HashMap<&'static str, (&'static str, OnceLock<Regex>)>;
+type PatternTable = HashMap<&'static str, (Cow<'static, str>, OnceLock<Regex>)>;
 
 static COMPILED: LazyLock<PatternTable> = LazyLock::new(|| {
     // Labelled expressions have a constant number of qualifier/whole-markup
@@ -26,25 +27,39 @@ static COMPILED: LazyLock<PatternTable> = LazyLock::new(|| {
     // See DECISIONS.md for the grammar argument. EMAIL is a bounded scanner.
     regexes::PATTERNS
         .iter()
-        .map(|&(name, expression)| (name, (expression, OnceLock::new())))
+        .map(|&(name, expression)| (name, (Cow::Borrowed(expression), OnceLock::new())))
         .collect()
 });
 
 /// The look-behind each labelled expression opens with: no letter or digit before
 /// the label.
 const LABEL_BOUNDARY: &str = "(?<!@C0@)";
+/// The look-ahead straight after each labelled expression's label.
+const LABEL_TRAILING_BOUNDARY: &str = "(?!@C25@)";
+/// Plural, number-word and id suffixes the hook reads glued after a label
+/// (`s`, `no`, `nos`, `num`, `number`, `numbers`, `id`, `ids`), using the
+/// generated character classes from `regexes.rs`.
+const GLUED_SUFFIXES: &str =
+    "(?:@C32@|@C18@(?:@C23@@C32@?|@C19@@C20@(?:@C21@@C17@@C22@@C32@?)?)|@C15@@C29@@C32@?)?(?!@C25@)";
 
-/// The labelled expressions without `LABEL_BOUNDARY`, for the hook, so a label
-/// glued to the word or number before it (`2024tfn: 12345678`) is read.
+/// The labelled expressions without `LABEL_BOUNDARY` and with `GLUED_SUFFIXES`
+/// before the trailing letter boundary, for the hook, so labels glued before
+/// (`2024tfn: 12345678`) or after (`tfnId: 12345678`, `TFNs: 12.345.678`) are read.
 static GLUED: LazyLock<PatternTable> = LazyLock::new(|| {
     regexes::PATTERNS
         .iter()
         .filter(|(name, _)| name.ends_with("_LABELLED"))
         .map(|&(name, expression)| {
-            let glued = expression
+            let without_prefix = expression
                 .strip_prefix(LABEL_BOUNDARY)
                 .expect("a labelled expression opens with the boundary");
-            (name, (glued, OnceLock::new()))
+            assert_eq!(
+                without_prefix.matches(LABEL_TRAILING_BOUNDARY).count(),
+                1,
+                "{name} must contain exactly one trailing label boundary"
+            );
+            let glued = without_prefix.replacen(LABEL_TRAILING_BOUNDARY, GLUED_SUFFIXES, 1);
+            (name, (Cow::Owned(glued), OnceLock::new()))
         })
         .collect()
 });
@@ -393,7 +408,8 @@ pub fn structured_spans(text: &str) -> Result<Vec<Span>> {
 
 /// The labelled spans of `kinds` alone, so a longer span of another kind, such as
 /// an email address around a TFN, cannot hide one of them, with the wrapped identifiers.
-/// A label glued to the word or number before it counts.
+/// A label glued to the word or number before it, or to a plural, number or id suffix
+/// after it, counts.
 pub fn labelled_and_ambiguous_of(text: &str, kinds: &[&str]) -> Result<(Vec<Span>, Vec<Ambiguous>)> {
     scan(text, &GLUED, |kind, name| {
         kinds.contains(&kind) && name.ends_with("_LABELLED")
