@@ -4053,6 +4053,72 @@ fn with_transposition_hints(request: &Json, expected: &Json) -> Result<Option<Js
     Ok(Some(expected))
 }
 
+/// The Python reference predates exact-subgroup suggestions, which suggest both
+/// balanced 2-item subgroups on `reconcile-duplicate-looking` (3 items under
+/// shared reference `Shared`: +100, +100, -100) whilst leaving `suggestions.csv`
+/// header-only because the two subgroups overlap on `T3`.
+const DUPLICATE_LOOKING_REASON: &str = "Subgroup of shared reference 'Shared' (2 of 3 items); \
+    total 0.00; residual items remain outstanding. Multiple balanced subgroups exist; \
+    choose one before accepting.";
+
+fn duplicate_looking_suggestions() -> Json {
+    Json::Array(vec![
+        Json::object([
+            ("group", Json::str("S1")),
+            ("ids", Json::Array(vec![Json::str("T1"), Json::str("T3")])),
+            ("reason", Json::str(DUPLICATE_LOOKING_REASON)),
+        ]),
+        Json::object([
+            ("group", Json::str("S2")),
+            ("ids", Json::Array(vec![Json::str("T2"), Json::str("T3")])),
+            ("reason", Json::str(DUPLICATE_LOOKING_REASON)),
+        ]),
+    ])
+}
+
+fn with_subgroup_suggestions(request: &Json, expected: &Json) -> Result<Option<Json>> {
+    let name = request.at("name");
+    let rendered = name.is_str("render-reconcile-duplicate-looking");
+    let Some(result) = expected
+        .get("ok")
+        .filter(|_| rendered || name.is_str("reconcile-duplicate-looking"))
+    else {
+        return Ok(None);
+    };
+    let mut pack = if rendered {
+        pyjson::loads(&unhex(result.at("reconciliation.json"))?)
+            .ok()
+            .ok_or("Invalid oracle reconciliation JSON.")?
+    } else {
+        result.clone()
+    };
+    pack.set("suggestions", duplicate_looking_suggestions());
+    let result = if rendered {
+        let mut files = result.clone();
+        let html_reason = DUPLICATE_LOOKING_REASON.replace('\'', "&#x27;");
+        let items = format!(
+            "<ul><li><strong>S1</strong>: T1, T3. {html_reason}</li>\
+             <li><strong>S2</strong>: T2, T3. {html_reason}</li></ul>"
+        );
+        let html = unhex(files.at("review.html"))?.replacen(
+            "<ul><li>No suggested matches.</li></ul>",
+            &items,
+            1,
+        );
+        files.set("review.html", Json::str(&hex(html.as_bytes())));
+        files.set(
+            "reconciliation.json",
+            Json::str(&hex((pyjson::pretty_utf8(&pack)? + "\n").as_bytes())),
+        );
+        files
+    } else {
+        pack
+    };
+    let mut expected = expected.clone();
+    expected.set("ok", result);
+    Ok(Some(expected))
+}
+
 /// `result` with each account's `variance_explanation` added.
 fn explained(result: &Json) -> Json {
     let reset = result.at("financial_year_reset").as_bool() == Some(true);
@@ -4201,7 +4267,9 @@ fn run_batch(corpus: &Corpus, python: &Path, root: &Path, executable: &Path) -> 
         let explained = with_variance_explanations(&corpus.0[index], &value)?;
         let base = explained.as_ref().unwrap_or(&value);
         let hinted = with_transposition_hints(&corpus.0[index], base)?;
-        let current = hinted.as_ref().unwrap_or(base);
+        let base = hinted.as_ref().unwrap_or(base);
+        let suggested = with_subgroup_suggestions(&corpus.0[index], base)?;
+        let current = suggested.as_ref().unwrap_or(base);
         let licensed = with_licence_notices(&corpus.0[index], current)?;
         let amended =
             with_faulty_file_named(&corpus.0[index], licensed.as_ref().unwrap_or(current))
