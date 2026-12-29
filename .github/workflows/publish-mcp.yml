@@ -48,6 +48,7 @@ jobs:
       bundle-tag: ${{ steps.verify.outputs.bundle-tag }}
       commit: ${{ steps.verify.outputs.commit }}
       sha256: ${{ steps.verify.outputs.sha256 }}
+      signer-digest: ${{ steps.verify.outputs.signer-digest }}
       record: ${{ steps.verify.outputs.record }}
     steps:
       - name: Refuse any commit but the head of main
@@ -106,6 +107,9 @@ jobs:
           bundle_commit="$(tag_commit "$bundle_tag")" || { echo "::error::push the signed tag $bundle_tag on $commit first"; exit 1; }
           test "$bundle_commit" = "$commit" \
             || { echo "::error::$bundle_tag must be a signed annotated tag on $commit, the commit of $tag"; exit 1; }
+          signer_digest="$(LC_ALL=C sed -En 's/^[[:space:]]*uses:[[:space:]]*ryanduguid\/release-policy\/\.github\/workflows\/release-binary\.yml@([0-9a-f]{40})([[:space:]]+#.*)?[[:space:]]*$/\1/p' .github/workflows/release-monthly-close-control-plane.yml)"
+          [[ "$signer_digest" =~ ^[0-9a-f]{40}$ ]] \
+            || { echo "::error::cannot read release-binary.yml SHA pin from .github/workflows/release-monthly-close-control-plane.yml"; exit 1; }
           record="$(jq -c --arg sha256 "${digest#sha256:}" \
             --arg url "$EXPECTED_REPO_URL/releases/download/$bundle_tag/$BUNDLE" \
             '.packages = [{registryType: "mcpb", identifier: $url, fileSha256: $sha256, transport: {type: "stdio"}}]' "$SERVER_JSON")"
@@ -115,6 +119,7 @@ jobs:
             echo "bundle-tag=$bundle_tag"
             echo "commit=$commit"
             echo "sha256=${digest#sha256:}"
+            echo "signer-digest=$signer_digest"
             echo "record=$record"
           } >> "$GITHUB_OUTPUT"
 
@@ -151,9 +156,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           SHA256: ${{ needs.preflight.outputs.sha256 }}
+          SIGNER_DIGEST: ${{ needs.preflight.outputs.signer-digest }}
           TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           set -euo pipefail
+          LC_ALL=C bash -c '[[ "$1" =~ ^[0-9a-f]{40}$ ]]' _ "$SIGNER_DIGEST" \
+            || { echo "::error::SIGNER_DIGEST must be a 40-hex commit SHA"; exit 1; }
           cd "$RUNNER_TEMP"
           # This endpoint finds published releases only; `gh release view` also finds a draft
           # that an interrupted run left behind.
@@ -167,7 +175,8 @@ jobs:
             printf '%s  %s\n' "$SHA256" "$BUNDLE" | sha256sum --check --strict
             gh attestation verify "$BUNDLE" --repo "$GH_REPO" \
               --source-ref "refs/tags/$TAG" --source-digest "$COMMIT" \
-              --signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml
+              --signer-workflow ryanduguid/release-policy/.github/workflows/release-binary.yml \
+              --signer-digest "$SIGNER_DIGEST"
             gh release create "$BUNDLE_TAG" "$BUNDLE" --verify-tag --latest=false \
               --title "Monthly Close Controls MCP Bundle ${BUNDLE_TAG##*-}" \
               --notes "The MCP Bundle from [$TAG]($GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG), unchanged, for the MCP Registry. Release notes, checksums and every other download are there. SHA-256: \`$SHA256\`."
