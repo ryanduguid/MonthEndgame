@@ -20,6 +20,7 @@ use std::{
 use temp::TempDir;
 
 const BIN: &str = env!("CARGO_BIN_EXE_close-control");
+const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#;
 
 fn quoted(path: &Path) -> String {
     pyjson::canonical(&Json::str(path.to_str().unwrap()))
@@ -179,9 +180,7 @@ fn session(root: &std::path::Path, input: &str) -> Vec<Json> {
 fn an_assistant_session_reads_packs_and_files_inside_the_allowed_directory() {
     let temp = TempDir::new();
     let root = workspace(&temp);
-    let mut input = String::from(
-        r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#,
-    );
+    let mut input = String::from(INITIALIZE);
     input += "\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n";
     for (id, tool, arguments) in calls() {
         input += &format!(
@@ -427,25 +426,39 @@ fn the_server_needs_an_existing_allowed_directory() {
     );
 }
 
+#[test]
+fn the_server_replies_to_a_final_request_without_a_newline() {
+    let temp = TempDir::new();
+    let replies = session(&temp.0, INITIALIZE);
+    assert_eq!(replies.len(), 1);
+    assert!(
+        replies[0]
+            .at("result")
+            .at("protocolVersion")
+            .is_str("2025-11-25")
+    );
+}
+
 /// A client that closes the server's output before asking anything makes the
 /// first reply fail, which the server reports and exits on.
 #[test]
 fn a_closed_client_output_is_reported() {
     let temp = TempDir::new();
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
     let mut child = child_profile::command(BIN)
         .arg("mcp")
         .arg(&temp.0)
         .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
+        .stdout(writer)
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    drop(child.stdout.take());
     child
         .stdin
         .take()
         .unwrap()
-        .write_all(br#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#)
+        .write_all(INITIALIZE.as_bytes())
         .unwrap();
     let output = child.wait_with_output().unwrap();
     assert_eq!(output.status.code(), Some(1), "{output:?}");
