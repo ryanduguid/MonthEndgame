@@ -11,16 +11,16 @@
 
 [![tests](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/ci.yml)
 [![Codecov](https://codecov.io/gh/ryanduguid/MonthEndgame/graph/badge.svg)](https://codecov.io/gh/ryanduguid/MonthEndgame)
-[![Mutation score (decimal arithmetic)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2FMonthEndgame%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
+[![Mutation score (decimal arithmetic)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2FMonthEndgame%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)<br>
 [![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=ryanduguid_accounting-review-pipeline&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ryanduguid_accounting-review-pipeline)
-[![Codacy code quality](https://app.codacy.com/project/badge/Grade/361fa65bc2ac4e9eb812e761b0f4e227)](https://app.codacy.com/gh/ryanduguid/MonthEndgame/dashboard)<br>
+[![Codacy code quality](https://app.codacy.com/project/badge/Grade/361fa65bc2ac4e9eb812e761b0f4e227)](https://app.codacy.com/gh/ryanduguid/MonthEndgame/dashboard)
+[![CodeQL](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml)
+[![Dependency status](https://deps.rs/repo/github/ryanduguid/MonthEndgame/status.svg?path=packages/monthly-close-control-plane)](https://deps.rs/repo/github/ryanduguid/MonthEndgame?path=packages/monthly-close-control-plane)<br>
 [![SLSA build provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/MonthEndgame/attestations)
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/ryanduguid/MonthEndgame.svg)](https://scorecard.dev/viewer/?uri=github.com/ryanduguid/MonthEndgame)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15430/badge)](https://www.bestpractices.dev/projects/15430)
-[![CodeQL](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/codeql.yml)
 [![Weekly dependency audit](https://github.com/ryanduguid/MonthEndgame/actions/workflows/dependency-audit-weekly.yml/badge.svg?branch=main)](https://github.com/ryanduguid/MonthEndgame/actions/workflows/dependency-audit-weekly.yml)
-[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/MonthEndgame/releases)
-[![Dependency status](https://deps.rs/repo/github/ryanduguid/MonthEndgame/status.svg?path=packages/monthly-close-control-plane)](https://deps.rs/repo/github/ryanduguid/MonthEndgame?path=packages/monthly-close-control-plane)<br>
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/MonthEndgame/releases)<br>
 [![licence: AGPL-3.0-or-later](.github/assets/badges/licence.svg)](LICENSE)
 [![Open in GitHub Codespaces](.github/assets/badges/github.svg)](https://codespaces.new/ryanduguid/MonthEndgame)
 
