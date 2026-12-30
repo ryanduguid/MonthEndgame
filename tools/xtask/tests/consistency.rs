@@ -115,7 +115,7 @@ fn every_ai_register_entry_names_its_components_current_version() {
         .collect();
     let mut directories: Vec<&str> = rows.iter().map(|(directory, _)| directory.as_str()).collect();
     directories.sort_unstable();
-    assert_eq!(directories, ["elizabeth-anne-alexander", "evatt", "review-ready-gate"]);
+    assert_eq!(directories, ["evatt", "review-ready-gate"]);
     for (directory, version) in &rows {
         assert_eq!(version, &package_version(directory), "{directory}");
     }
@@ -172,7 +172,7 @@ fn pin_set() -> BTreeSet<String> {
 
 #[test]
 fn every_release_caller_pins_a_full_commit() {
-    assert_eq!(caller_pins().len(), 6, "{:?}", caller_pins());
+    assert_eq!(caller_pins().len(), 5, "{:?}", caller_pins());
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn imports_names_the_pins_the_callers_run() {
 #[test]
 fn releasing_recipes_derive_the_signer_digest_from_the_caller() {
     let recipes = recipes();
-    assert_eq!(recipes.len(), 6, "{recipes:?}");
+    assert_eq!(recipes.len(), 5, "{recipes:?}");
     let pins = pin_set();
     for recipe in recipes {
         let text = read(&recipe);
@@ -255,7 +255,7 @@ fn releasing_recipes_name_the_current_version() {
         assert_eq!(&tag[2], version, "{component}");
         checked += 1;
     }
-    assert_eq!(checked, 6);
+    assert_eq!(checked, 5);
 }
 
 // ---- Release callers: required checks and push runs ----
@@ -263,7 +263,7 @@ fn releasing_recipes_name_the_current_version() {
 /// Component jobs from successful main-branch runs, plus aggregates that require
 /// every job in their workflow to succeed; never a skip-tolerant aggregate gate.
 /// Review the list when a component's CI contract changes.
-const REQUIRED: [(&str, &[&str]); 6] = [
+const REQUIRED: [(&str, &[&str]); 5] = [
     (
         "release-accounting-excel-toolkit.yml",
         &[
@@ -274,18 +274,6 @@ const REQUIRED: [(&str, &[&str]); 6] = [
             ".github/workflows/ci.yml: adapters/accounting-excel-toolkit / rust (windows-latest)",
             ".github/workflows/joined-conformance.yml: verify",
             ".github/workflows/codeql.yml: Analyze Python",
-            ".github/workflows/codeql.yml: codeql-gates",
-        ],
-    ),
-    (
-        "release-elizabeth-anne-alexander.yml",
-        &[
-            ".github/workflows/no-ai-attribution.yml: Attribution policy / Attribution policy runner",
-            ".github/workflows/ci.yml: dependency-audit",
-            ".github/workflows/ci.yml: packages/elizabeth-anne-alexander / rust (ubuntu-latest)",
-            ".github/workflows/ci.yml: packages/elizabeth-anne-alexander / rust (windows-latest)",
-            ".github/workflows/joined-conformance.yml: verify",
-            ".github/workflows/codeql.yml: Analyze Rust",
             ".github/workflows/codeql.yml: codeql-gates",
         ],
     ),
@@ -421,8 +409,7 @@ fn no_release_caller_builds_python() {
 // ---- Native release callers and their crates ----
 
 /// Component directory leaf and the Cargo binary its release ships.
-const NATIVE: [(&str, &str); 3] = [
-    ("elizabeth-anne-alexander", "elizabeth-anne-alexander"),
+const NATIVE: [(&str, &str); 2] = [
     ("monthly-close-control-plane", "close-control"),
     ("review-ready-gate", "review-ready"),
 ];

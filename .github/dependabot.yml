@@ -53,14 +53,6 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: "cargo"
-    directory: "/packages/elizabeth-anne-alexander"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "cargo"
     directory: "/packages/evatt"
     schedule:
       interval: "weekly"
@@ -195,7 +187,6 @@ updates:
       - "/adapters/accounting-excel-toolkit"
       - "/apps/australian-accounting-power-bi"
       - "/apps/grant-acquittal-workpapers"
-      - "/packages/elizabeth-anne-alexander"
       - "/packages/evatt"
       - "/packages/monthly-close-control-plane"
       - "/packages/review-ready-gate"

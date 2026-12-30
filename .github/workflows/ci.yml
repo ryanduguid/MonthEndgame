@@ -234,9 +234,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - artifact-stem: elizabeth-anne-alexander
-            binary: elizabeth-anne-alexander
-            crate-registry: crates-io
           - artifact-stem: evatt
             binary: evatt
             crate-registry: none
@@ -302,7 +299,6 @@ jobs:
           # folder, and by finding repository-wide scans. evatt's fixture screen
           # reads every tracked fixture, so every component lists evatt.
           CI_COMPONENTS: |
-            packages/elizabeth-anne-alexander: packages/evatt
             packages/evatt:
             packages/xero-trial-balance-export: packages/evatt
             packages/review-ready-gate: packages/evatt packages/monthly-close-control-plane apps/australian-accounting-power-bi
@@ -334,7 +330,6 @@ jobs:
           # the lower of the tests alone and the full report). Raise it with the
           # tests, never lower it to pass.
           CI_COVERAGE_FLOORS: |
-            packages/elizabeth-anne-alexander: 97
             packages/evatt: 96
             packages/xero-trial-balance-export: 96
             packages/review-ready-gate: 97
@@ -422,9 +417,6 @@ jobs:
             exit 0
           fi
           case "$PACKAGE_DIR" in
-            packages/elizabeth-anne-alexander)
-              CI_PATHS=$'packages/elizabeth-anne-alexander/tests/differential/**\npackages/elizabeth-anne-alexander/examples/decimal_oracle.rs\ncontracts/xero-trial-balance-v1/**'
-              ;;
             packages/xero-trial-balance-export)
               CI_PATHS=$'packages/xero-trial-balance-export/tests/differential/**\npackages/xero-trial-balance-export/tools/differential.rs\npackages/xero-trial-balance-export/tests/support/differential*\npackages/xero-trial-balance-export/tests/support/scratch.rs\npackages/xero-trial-balance-export/src/probe.rs\npackages/xero-trial-balance-export/src/compat_probe.rs\ntests/support/child_profile.rs\ncontracts/xero-trial-balance-v1/**'
               ;;
@@ -541,38 +533,11 @@ jobs:
         with:
           python-version: '3.15'
       - name: Install the managed C decimal oracle toolchain
-        if: (matrix.package_dir == 'packages/elizabeth-anne-alexander' || matrix.package_dir == 'packages/monthly-close-control-plane') && steps.windows-parity.outputs.run == 'true'
+        if: matrix.package_dir == 'packages/monthly-close-control-plane' && steps.windows-parity.outputs.run == 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
           enable-cache: false
-      - name: Compare the ledger gate with the released Python baseline
-        if: matrix.package_dir == 'packages/elizabeth-anne-alexander' && steps.windows-parity.outputs.run == 'true'
-        run: |
-          source "$RUNNER_TEMP/coverage-env.sh"
-          # The frozen decimal contract requires C _decimal.
-          uv python install 3.15.0
-          oracle_python="$(uv python find --managed-python 3.15.0)"
-          temp_root="$RUNNER_TEMP"
-          if [ "$RUNNER_OS" = Windows ]; then temp_root="$(cygpath -u "$temp_root")"; fi
-          baseline="$temp_root/ledger-gate-python-baseline"
-          mkdir -p "$baseline/elizabeth_anne_alexander"
-          # The driver imports this package from the archived source's parent.
-          git -C "$GITHUB_WORKSPACE" archive c6e932d2439623ec26f851379620f9fe057020ba:packages/elizabeth-anne-alexander/elizabeth_anne_alexander | tar -xf - -C "$baseline/elizabeth_anne_alexander"
-          cargo build --locked --features differential --bins --examples
-          suffix=
-          if [ "$RUNNER_OS" = Windows ]; then
-            suffix=.exe
-            oracle_python="$(cygpath -u "$oracle_python")"
-            # The embedded bundle uses the executable's drive; materialise the
-            # oracle's per-case bundles on that drive too.
-            TEMP="$(cygpath -w "$temp_root")"
-            export TEMP
-            export TMP="$TEMP"
-          fi
-          "$oracle_python" tests/differential/differential.py --python-pkg "$baseline" --binary "$PWD/target/debug/elizabeth-anne-alexander$suffix" --cases 1000 --seed 20261011
-          # This streaming oracle returns normally; flush once without mapped counters.
-          LLVM_PROFILE_FILE="${LLVM_PROFILE_FILE/\%c/}" "$oracle_python" tests/differential/decimal_differential.py "$PWD/target/debug/examples/decimal_oracle$suffix"
       - name: Compare the exporter with the pinned Python baseline
         if: matrix.package_dir == 'packages/xero-trial-balance-export' && steps.windows-parity.outputs.run == 'true'
         run: |
@@ -924,7 +889,6 @@ jobs:
           output.mkdir(parents=True)
           sources = ("adapters/accounting-excel-toolkit/tools/benchmark_aged_review.py",
                      "apps/grant-acquittal-workpapers/tools/gen_unicode_tables.py",
-                     "packages/elizabeth-anne-alexander/tools/gen_unicode_tables.py",
                      "packages/evatt/tools/gen_unicode_tables.py",
                      "packages/evatt/tools/gen_patterns.py",
                      "packages/evatt/tools/gen_unicode_cases.py",

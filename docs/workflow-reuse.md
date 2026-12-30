@@ -9,7 +9,7 @@ Use the pipeline's existing import, mapping and evidence controls to make workpa
 | Import financials, then inspect classification | [Exporter](../packages/xero-trial-balance-export/README.md), [Excel adapter](../adapters/accounting-excel-toolkit/README.md) and [close controls](../packages/monthly-close-control-plane/README.md) | Preserve the source export and inspect unmapped accounts and incompatible review groups. |
 | Link a workpaper to its supporting document | [Readiness gate](../packages/review-ready-gate/README.md) | Use the existing evidence checks and source digests; record missing support. |
 | Show an exception next to the account it concerns | [Close workbench](../packages/monthly-close-control-plane/README.md#local-close-workbench) | Verify the existing pack before reading balances, exceptions or draft questions. |
-| Separate preparation, review and later actions | [Status contract](../README.md#status-contract) and [ledger-review gate](../packages/elizabeth-anne-alexander/README.md) | Keep readiness, control results and recorded human decisions separate. |
+| Separate preparation, review and later actions | [Status contract](../README.md#status-contract) | Keep readiness, control results and recorded human decisions separate. |
 | Retain the history behind a result | [Review-pack contract](../README.md#review-pack-contract) | Keep the related output files together and retain the exact input digests. |
 
 That vendor's public mapping guide describes classification and tags, with review of automatic suggestions; its workpaper guide links evidence and reviewers to accounts and periods; and its audit-trail guide records who changed a form and when.
@@ -22,7 +22,7 @@ The pipeline already implements explicit mapping and balance policies. Its revie
 2. Run the existing readiness and close checks from their owning components using their documented commands. If an optional control was not supplied, retain that coverage gap when handing over the pack.
 3. Inspect new, missing and unmapped accounts. If the firm supplies a mapping policy, inspect `mapping_compatibility`; if it supplies a balance policy, inspect `balance_policy`. The firm's explicit policy owns those expectations.
 4. Open the pack with its existing verified viewer. Investigate each exception using the source account and supporting evidence. Keep draft client questions for human review; the pipeline sends nothing.
-5. Retain the review decision and the evidence it refers to. `READY`, `PASS`, `REVIEW_READY` and `DECISION_RECORDED` have different owners and meanings. None authorises posting, payment, signing or lodgement.
+5. Retain the review decision and the evidence it refers to. `READY` and `PASS` have different owners and meanings. Neither authorises posting, payment, signing or lodgement.
 
 The [synthetic close replay](../packages/monthly-close-control-plane/tests/journal_replay.rs)
 exercises the hand-off from signed journal movements to a trial balance and

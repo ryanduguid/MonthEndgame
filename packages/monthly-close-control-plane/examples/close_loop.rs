@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL-3.0 section 7(b): see NOTICE.
 
-//! Run the two local monthly-close sample commands from the monthly package directory.
+//! Run the local monthly-close review and pack-verification loop from the monthly package directory.
 
 #[path = "support/which.rs"]
 mod which;
@@ -14,42 +14,58 @@ use std::{
     process::{Command, ExitCode},
 };
 
-const GATEWAY: &str = "elizabeth-anne-alexander";
-const ROOT_ENV: &str = "ELIZABETH_ANNE_ALEXANDER_ROOT";
-const USAGE: &str = "Usage: close-control-loop [--gateway-root PATH]";
+const USAGE: &str = "Usage: close-control-loop [--output PATH]";
+const SAMPLE_FILES: [&str; 5] = [
+    "current_trial_balance.csv",
+    "prior_trial_balance.csv",
+    "account_mapping.csv",
+    "subledger_balances.csv",
+    "review_note.json",
+];
 
-fn gateway_root(monthly: &Path, supplied: Option<&OsStr>) -> PathBuf {
-    if let Some(root) = supplied.filter(|root| !root.is_empty()) {
-        return root.into();
+fn output_dir(monthly: &Path, supplied: Option<&OsStr>) -> Result<PathBuf, String> {
+    if let Some(dir) = supplied.filter(|dir| !dir.is_empty()) {
+        return Ok(dir.into());
     }
-    env::var_os(ROOT_ENV)
-        .filter(|root| !root.is_empty())
-        .map_or_else(|| monthly.with_file_name(GATEWAY), PathBuf::from)
+    let parent = monthly
+        .ancestors()
+        .nth(3)
+        .ok_or("Run from the monthly close package directory.")?;
+    Ok(parent.join("close-control-demo").join("close-loop"))
 }
 
-fn command(name: &str, component: &Path) -> Result<Option<Command>, String> {
+fn close_command(monthly: &Path) -> Result<Command, String> {
     // Pin the selected PATH entry even when it is relative and the child changes directory.
     let executable = |path: PathBuf| {
         std::path::absolute(path)
             .map(Command::new)
             .map_err(|err| err.to_string())
     };
-    if let Some(installed) = which::which_on_path(name) {
-        return executable(installed).map(Some);
+    if let Some(installed) = which::which_on_path("close-control") {
+        return executable(installed);
     }
-    if !component.join("Cargo.toml").is_file() {
-        return Ok(None);
+    if !monthly.join("Cargo.toml").is_file() {
+        return Err(format!(
+            "Cannot find the native close-control crate at {}.",
+            monthly.display()
+        ));
     }
     let cargo = which::which_on_path("cargo").ok_or_else(|| {
         format!(
-            "Cargo is required to run {name} from {}.",
-            component.display()
+            "Cargo is required to run close-control from {}.",
+            monthly.display()
         )
     })?;
     let mut cmd = executable(cargo)?;
-    cmd.current_dir(component)
-        .args(["run", "--locked", "--release", "--bin", name, "--"]);
-    Ok(Some(cmd))
+    cmd.current_dir(monthly).args([
+        "run",
+        "--locked",
+        "--release",
+        "--bin",
+        "close-control",
+        "--",
+    ]);
+    Ok(cmd)
 }
 
 fn run_stage(command: &mut Command, name: &str, accepted: &[i32]) -> Result<(), String> {
@@ -61,74 +77,63 @@ fn run_stage(command: &mut Command, name: &str, accepted: &[i32]) -> Result<(), 
     }
 }
 
-fn review(monthly: &Path, gateway: &Path) -> Result<(), String> {
-    let samples = gateway
-        .join("elizabeth_anne_alexander")
-        .join("samples")
-        .join("inputs");
-    let current = samples.join("sample-tb-2026-06-30.csv");
-    let prior = samples.join("sample-tb-2026-05-31.csv");
-    if !current.exists() || !prior.exists() {
+fn sample_paths(monthly: &Path) -> Result<[PathBuf; 5], String> {
+    let examples = monthly.join("examples");
+    let paths = SAMPLE_FILES.map(|name| examples.join(name));
+    if paths.iter().any(|path| !path.is_file()) {
+        let listed = paths
+            .iter()
+            .map(|path| format!("  {}", path.display()))
+            .collect::<Vec<_>>()
+            .join("\n");
         return Err(format!(
-            "Cannot find the gateway same-FY sample TBs:\n  {}\n  {}\nUse a MonthEndgame checkout with packages/elizabeth-anne-alexander, or set {ROOT_ENV} to a separate checkout.\nDo not substitute examples/current_trial_balance.csv and examples/prior_trial_balance.csv: that Varrock June/July pair crosses the 1 July financial-year reset and cannot feed the gateway.",
-            current.display(),
-            prior.display()
+            "Cannot find the monthly close sample files:\n{listed}\nRun from a MonthEndgame checkout of packages/monthly-close-control-plane."
         ));
     }
-    let parent = monthly
-        .ancestors()
-        .nth(3)
-        .ok_or("Run from the monthly close package directory.")?;
-    let output = parent.join("close-control-demo").join("gateway-tb-loop");
+    Ok(paths)
+}
+
+fn run(monthly: &Path, output: &Path) -> Result<(), String> {
+    let [current, prior, mapping, subledger, review_note] = sample_paths(monthly)?;
     println!("close-control review -> {}", output.display());
-    let mut cmd = command("close-control", monthly)?.ok_or_else(|| {
-        format!(
-            "Cannot find the native close-control crate at {}.",
-            monthly.display()
-        )
-    })?;
-    cmd.args(["review", "--current"])
+    let mut review = close_command(monthly)?;
+    review
+        .args(["review", "--current"])
         .arg(current)
         .arg("--prior")
         .arg(prior)
+        .arg("--mapping")
+        .arg(mapping)
+        .arg("--subledger")
+        .arg(subledger)
+        .args([
+            "--absolute-threshold",
+            "10000",
+            "--percentage-threshold",
+            "0.10",
+            "--reconciliation-tolerance",
+            "0.01",
+            "--review-note",
+        ])
+        .arg(review_note)
         .arg("--output")
         .arg(output);
-    run_stage(&mut cmd, "close-control", &[0, 2])
-}
+    run_stage(&mut review, "close-control review", &[0, 2])?;
 
-fn run(monthly: &Path, gateway: &Path) -> Result<(), String> {
-    review(monthly, gateway)?;
-    let Some(mut cmd) = command(GATEWAY, gateway)? else {
-        println!(
-            "Skipping gateway evaluate: the native executable and Cargo crate are unavailable."
-        );
-        return Ok(());
-    };
-    println!(
-        "elizabeth-anne-alexander evaluate (bundled package samples/, not close-control examples/)"
-    );
-    cmd.args([
-        "evaluate",
-        "--context",
-        "samples/contexts/sample-monthly-variance.context.json",
-        "--request",
-        "samples/requests/sample-revenue-variance.request.json",
-        "--policy",
-        "policy/demo-policy-v1.json",
-        "--out",
-        "build/gateway-tb-loop",
-    ]);
-    run_stage(&mut cmd, "elizabeth-anne-alexander evaluate", &[0])
+    println!("close-control view -> {}", output.display());
+    let mut view = close_command(monthly)?;
+    view.args(["view", "--pack-dir"]).arg(output);
+    run_stage(&mut view, "close-control view", &[0])
 }
 
 fn entry(args: &[OsString]) -> Result<(), String> {
-    let root = match args {
+    let output = match args {
         [] => None,
         [flag] if flag == "-h" || flag == "--help" => {
             println!("{USAGE}");
             return Ok(());
         }
-        [flag, root] if flag == "--gateway-root" => Some(root.as_os_str()),
+        [flag, path] if flag == "--output" => Some(path.as_os_str()),
         _ => return Err(USAGE.into()),
     };
     let monthly = env::current_dir().map_err(|err| err.to_string())?;
@@ -137,7 +142,8 @@ fn entry(args: &[OsString]) -> Result<(), String> {
     {
         return Err("Run from the monthly close package directory.".into());
     }
-    run(&monthly, &gateway_root(&monthly, root))
+    let output = output_dir(&monthly, output)?;
+    run(&monthly, &output)
 }
 
 fn main() -> ExitCode {

@@ -20,7 +20,7 @@ const ALLOWLIST: &str = "packages/evatt/tests/synthetic-identifiers.txt";
 const FIXTURE_DIRS: [&str; 6] = ["corpus", "evaluation", "examples", "fixtures", "samples", "seeds"];
 
 /// Directory names whose data files are test inputs: data beside the test
-/// code, the shared contract and Elizabeth Anne Alexander's demo policy.
+/// code, policies and the shared contract.
 /// Other `data` directories hold vendored files such as the CA bundle.
 const INPUT_DIRS: [&str; 3] = ["contracts", "policy", "tests"];
 const DATA_EXTENSIONS: [&str; 3] = ["csv", "json", "txt"];

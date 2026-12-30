@@ -6,7 +6,8 @@
 //! account codes, Unicode text and numeric spellings. Each consumer keeps the
 //! outcome `fixtures/expected_results.json` records for it, so a loader change
 //! that moves one of these boundaries fails here. The Xero Ledger Review Gate
-//! meets the same files in `test_gateway_satisfies_the_joined_vectors`.
+//! was retired after 1.0.0; its historical outcomes remain recorded in
+//! `fixtures/expected_results.json` so `fixtures/SHA256SUMS` stays unchanged.
 
 use super::*;
 use monthly_close_control_plane::decimal::Decimal;

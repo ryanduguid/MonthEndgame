@@ -1,6 +1,6 @@
 # Supplier information for a firm's AI register
 
-The National AI Centre's Guidance for AI Adoption (October 2025) asks organisations to keep an AI register as part of its fourth practice, sharing essential information, and asks developers to share technical details, test results, limitations and risks with the organisations that deploy their systems. Items 4.1.1 and 4.3.2 of its [implementation guidance](https://www.ai.gov.au/staying-safe-and-responsible/essential-ai-practices/guidance-ai-adoption-implementation-guidance) set out both. The tables below give the supplier's side of that record for the three pipeline components a firm is most likely to list when it uses AI on accounting work, checked against the versions they name on 29 September 2026.
+The National AI Centre's Guidance for AI Adoption (October 2025) asks organisations to keep an AI register as part of its fourth practice, sharing essential information, and asks developers to share technical details, test results, limitations and risks with the organisations that deploy their systems. Items 4.1.1 and 4.3.2 of its [implementation guidance](https://www.ai.gov.au/staying-safe-and-responsible/essential-ai-practices/guidance-ai-adoption-implementation-guidance) set out both. The tables below give the supplier's side of that record for the 2 active pipeline components a firm is most likely to list when it uses AI on accounting work, checked against the versions they name on 29 September 2026.
 
 The first seven rows of each table follow the columns of the National AI Centre's [AI register template](https://www.ai.gov.au/staying-safe-and-responsible/essential-ai-practices/ai-systems-register), so a firm can start those columns from them; the other rows serve the rest of its register and its risk assessment. The firm adds the template's remaining columns (owner, status, purpose, registered date and screening outcome) and its own use case, deployment environment, risk and impact assessment, controls and review cycle. A firm may give a component its own register row or record it as a component or control of a larger AI-assisted workflow.
 
@@ -32,28 +32,6 @@ AS ISO/IEC 42001:2023 is the Australian identical adoption of ISO/IEC 42001:2023
 | Independent assurance | None. No external audit, certification or practitioner review. |
 | Report a problem | A vulnerability through the repository's [security policy](../SECURITY.md); a wrong result as an issue reproduced with fabricated data, never client data |
 | For the firm to complete | Owner, status, purpose and business goals, registered date and screening outcome (the template's firm columns); installed version, approved uses, policy sign-off date, approved model destinations, impact and risk assessment outcome and treatment, any audit requirement, next review date |
-
-## Xero Ledger Review Gate
-
-| Field | Entry |
-| --- | --- |
-| Name and version | [Xero Ledger Review Gate](../packages/elizabeth-anne-alexander/README.md) (`elizabeth-anne-alexander`) 1.0.0, a fixed-policy review boundary for AI-assisted trial-balance variance review |
-| Source and updates | Ryan Duguid, the sole maintainer, under the [AGPL-3.0-or-later](../LICENSE) with [section 7(b) attribution terms](../NOTICE), with no warranty or support agreement. Each release has [release notes](../packages/elizabeth-anne-alexander/RELEASE_NOTES.md); an installed version changes only when the firm upgrades it. |
-| Intended use cases | Turns synthetic Xero-shaped trial balances into a variance result that carries no tenant name, account name or account code. Each finding keeps its trial-balance section, such as Revenue, which is source text passed to the model. |
-| Known limitations and prohibited use | Not for client exports or evidence from Xero. Synthetic-only; the receipt is an unkeyed local checksum, so anyone who can replace the files can replace it, and it proves no authorship, origin or time |
-| Foreseeable misuse and failure | Ledger detail reaches a model, or a movement is misread. The model result never carries a tenant name, account name, account code or free text copied from the source; accounts are joined by stable ID, and a comparison across the 1 July reset, or an account changing section, is refused. Using it on real client data is outside its design. |
-| Data sources and type | Synthetic Xero-shaped trial-balance fixtures (CSV) only; it is a design demonstration and does not accept client exports |
-| Key stakeholders affected | None in its synthetic-only design; a firm that adapted the design to real ledgers would affect the clients whose accounts are reviewed |
-| Contains an AI model | No. It contains no LLM client; it produces a bounded, redacted result that a model or a person can review. |
-| Datasets and training | Tested on the fabricated `xero-tb-csv.v1` contract corpus, whose digests every consumer's tests check. It trains, fine-tunes and evaluates no model. |
-| Technical requirements | Standalone Rust binary, run locally; building from source requires Rust 1.99 or later |
-| Network access | None, and no write operation on any accounting system |
-| Where a person decides | A human decision file records the reviewer's decision, and `validate-review` checks it against the run's artefacts and receipt |
-| Automated decisions (APP 1.7 to 1.9) | Supplier information for a firm's own assessment, not a conclusion that the duty does or does not apply to any firm or use. From 10 December 2026, APP 1.7 to 1.9 of the *Privacy Act 1988* require an APP entity's privacy policy to describe certain uses of a computer program in decisions, so the question depends first on the firm's APP entity status, generally or for particular activities (ss 6D, 6E and 6EA). The gate makes no decision about an individual. Inputs: synthetic trial-balance fixtures only, so no personal information in its intended use; a firm that adapted it to real ledgers would need to check for personal information, which a company's ledger can also hold, such as employees' or contractors' details. Outputs: a redacted variance result and a validated record of the reviewer's decision. Later decisions: in such an adaptation, a reviewer may base a decision on the variance result. Whether that reliance is substantially and directly related to a decision that could significantly affect an individual's rights or interests depends on the decision and the reliance, and the OAIC says a decision can be in scope even where the output is advisory or subject to human review. The firm reaches the legal conclusion. |
-| Acceptance and testing | A change reaches `main` only when the required CI checks pass, and they run the component's test suite on Linux and Windows |
-| Independent assurance | None. No external audit, certification or practitioner review. |
-| Report a problem | A vulnerability through the repository's [security policy](../SECURITY.md); a wrong result as an issue reproduced with fabricated data, never client data |
-| For the firm to complete | Owner, status, purpose and business goals, registered date and screening outcome (the template's firm columns); installed version, whether any non-synthetic use is approved, impact and risk assessment outcome and treatment, any audit requirement, next review date |
 
 ## Workpaper Review Gate
 

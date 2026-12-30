@@ -6,7 +6,6 @@ use super::*;
 use std::collections::HashMap;
 use std::path::Path;
 
-const EAA: &str = "packages/elizabeth-anne-alexander";
 const EVATT: &str = "packages/evatt";
 const XERO: &str = "packages/xero-trial-balance-export";
 const GATE: &str = "packages/review-ready-gate";
@@ -15,7 +14,7 @@ const EXCEL: &str = "adapters/accounting-excel-toolkit";
 const GRANT: &str = "apps/grant-acquittal-workpapers";
 const POWER_BI: &str = "apps/australian-accounting-power-bi";
 const XTASK: &str = "tools/xtask";
-const EVERY: [&str; 9] = [EAA, EVATT, XERO, GATE, CLOSE, EXCEL, GRANT, POWER_BI, XTASK];
+const EVERY: [&str; 8] = [EVATT, XERO, GATE, CLOSE, EXCEL, GRANT, POWER_BI, XTASK];
 
 fn workflow(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -86,11 +85,10 @@ fn ci_graphs() -> (Graph, Graph) {
 #[test]
 fn changed_paths_select_components_and_dependents() {
     let (graph, inert) = ci_graphs();
-    let cases: [(&[&str], &[&str]); 22] = [
+    let cases: [(&[&str], &[&str]); 21] = [
         (&["packages/evatt/src/lib.rs"], &[EVATT]),
         (&["packages/evatt/README.md"], &[EVATT]),
         // evatt's fixture screen reads every component's tracked fixtures.
-        (&["packages/elizabeth-anne-alexander/src/main.rs"], &[EAA, EVATT]),
         (&["packages/xero-trial-balance-export/src/main.rs"], &[EVATT, XERO]),
         (
             &["packages/review-ready-gate/src/engine.rs"],

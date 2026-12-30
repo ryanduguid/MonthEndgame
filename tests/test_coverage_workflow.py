@@ -126,7 +126,7 @@ class CoverageWorkflowTests(unittest.TestCase):
         return self.execute(script("upload-coverage", "require every selected component and platform report"),
                             self.root, SELECTED=json.dumps(selected))
 
-    def expected_reports(self, components=("elizabeth-anne-alexander", "evatt", "xero-trial-balance-export",
+    def expected_reports(self, components=("evatt", "xero-trial-balance-export",
                                            "review-ready-gate", "monthly-close-control-plane",
                                            "accounting-excel-toolkit", "grant-acquittal-workpapers",
                                            "australian-accounting-power-bi", "xtask")):
@@ -252,7 +252,6 @@ class CoverageWorkflowTests(unittest.TestCase):
 
     def test_differential_child_keeps_only_explicit_profile_configuration(self):
         sources = (
-            "packages/elizabeth-anne-alexander/tests/differential/differential.py",
             "apps/grant-acquittal-workpapers/tests/differential/differential.py",
         )
         profile = str(self.root / "profiles/default_%m_%p.profraw")

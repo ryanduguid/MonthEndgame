@@ -15,7 +15,7 @@ apps/grant-acquittal-workpapers
 ''', "\n", " "))
 
 # cargo components: directory only
-rust_components := "adapters/accounting-excel-toolkit apps/australian-accounting-power-bi apps/grant-acquittal-workpapers packages/elizabeth-anne-alexander packages/evatt packages/xero-trial-balance-export packages/review-ready-gate packages/monthly-close-control-plane tests/joined-conformance"
+rust_components := "adapters/accounting-excel-toolkit apps/australian-accounting-power-bi apps/grant-acquittal-workpapers packages/evatt packages/xero-trial-balance-export packages/review-ready-gate packages/monthly-close-control-plane tests/joined-conformance"
 
 # List the available recipes.
 default:
