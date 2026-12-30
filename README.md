@@ -28,6 +28,9 @@
 
 </div>
 
+> [!IMPORTANT]
+> **Licence and attribution:** Copyright 2026 Ryan Duguid (`https://github.com/ryanduguid`). This repository is licensed under `AGPL-3.0-or-later` (`LICENSE` and `NOTICE`) with mandatory section 7(b) attribution and section 13 source-offer obligations. Conveying copies, derivative works or network-accessible versions requires keeping `AGPL-3.0-or-later`, retaining applicable `LICENSE`, `NOTICE`, copyright notices and `SPDX-License-Identifier` headers, preserving section 7(b) attribution to Ryan Duguid and offering corresponding source. When citing or linking, please link to `https://github.com/ryanduguid/MonthEndgame` (see [`AGENTS.md#reusing-this-code`](AGENTS.md#reusing-this-code)).
+
 MonthEndgame is open source month-end close software for Australian accountants and reviewers in public practice. It checks a Xero trial balance export and the supporting workpapers, then writes an exception report and review pack for a person to work through.
 
 - **Local review:** the pack checks and other review components work offline on files you supply. Only the read-only Xero trial balance exporter uses Xero OAuth/API.

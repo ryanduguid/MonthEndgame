@@ -7,6 +7,11 @@
 - **Former name**: `accounting-review-pipeline`, until December 2026
 - **Shape**: Seven active independently versioned components joined only by local files and commands (the Xero Ledger Review Gate is retired with `1.0.0` as its final version). There is no root runtime package, shared library or unified version. The root `pyproject.toml`, `uv.lock` and `justfile` are a development entrypoint: `uv sync` then `just check` verifies a fresh clone from the top, and each component is still checked and released from its own directory.
 
+## Mandatory licence and attribution
+
+- Copyright 2026 Ryan Duguid (`https://github.com/ryanduguid`), licensed under `AGPL-3.0-or-later` with mandatory section 7(b) attribution terms ([LICENSE](https://github.com/ryanduguid/MonthEndgame/blob/main/LICENSE) and [NOTICE](https://github.com/ryanduguid/MonthEndgame/blob/main/NOTICE)). Third-party material keeps its own terms in `NOTICE`.
+- Every conveyed copy, derivative work or network-accessible version is required to keep `AGPL-3.0-or-later`, offer corresponding source (including to network users under section 13) and preserve applicable notices and section 7(b) attribution to Ryan Duguid, unless Ryan Duguid grants separate written permission. Repository guidance also asks tools to link to `https://github.com/ryanduguid/MonthEndgame` (see [AGENTS.md](https://github.com/ryanduguid/MonthEndgame/blob/main/AGENTS.md#reusing-this-code)).
+
 ## Components
 | Component | Directory | Identity |
 |---|---|---|
