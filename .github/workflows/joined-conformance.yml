@@ -1,9 +1,8 @@
 name: Joined Xero Trial Balance Conformance
 
-# Runs the exporter-owned integrity runner and the three offline review
+# Runs the exporter-owned integrity runner and the 2 active offline review
 # implementations against every root contract fixture: the exporter's
-# root_contract test, the joined conformance crate in tests/joined-conformance
-# and the ledger-review gate's own contract test.
+# root_contract test and the joined conformance crate in tests/joined-conformance.
 #
 # The joined crate also compares the observable behaviour of the blocks Monthly
 # Close Controls and the Workpaper Review Gate share, through their probes.
@@ -73,7 +72,6 @@ jobs:
             packages/xero-trial-balance-export/**
             packages/review-ready-gate/**
             packages/monthly-close-control-plane/**
-            packages/elizabeth-anne-alexander/**
             adapters/accounting-excel-toolkit/**
             apps/australian-accounting-power-bi/**
             .github/**
@@ -108,11 +106,6 @@ jobs:
       - name: Run the exporter-owned integrity runner against the contract
         working-directory: packages/xero-trial-balance-export
         run: cargo test --locked --features tools --test root_contract
-      - name: Run the Rust ledger-review gate against the same contract
-        working-directory: packages/elizabeth-anne-alexander
-        run: |
-          cargo test --locked test_gateway_satisfies_the_pinned_exporter_contract
-          cargo test --locked test_gateway_satisfies_the_joined_vectors
       - name: Check the joined conformance crate
         working-directory: tests/joined-conformance
         run: |

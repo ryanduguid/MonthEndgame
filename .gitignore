@@ -26,8 +26,6 @@ entities.json
 # The exporter's manifest records tenant_id and tenant_name in clear beside the
 # export it describes.
 *.manifest.json
-# The ledger-review gate's fabricated sample manifests are re-included explicitly.
-!packages/elizabeth-anne-alexander/elizabeth_anne_alexander/samples/manifests/*.manifest.json
 
 # close-control now refuses an --output directory inside a checkout, so it can
 # no longer write a monthly-close pack here at all. These stay as the second

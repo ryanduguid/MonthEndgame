@@ -40,8 +40,7 @@ def generated(path):
 class WorkpaperUnicodeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.paths = [ROOT / component / "tools/gen_unicode_tables.py" for component in (
-            "packages/elizabeth-anne-alexander", "apps/grant-acquittal-workpapers")]
+        cls.paths = [ROOT / "apps/grant-acquittal-workpapers/tools/gen_unicode_tables.py"]
         cls.tables = [generated(path) for path in cls.paths]
 
     def test_tables_document_the_actual_database_and_known_unicode_boundaries(self):
@@ -55,13 +54,12 @@ class WorkpaperUnicodeTests(unittest.TestCase):
                     self.assertIn(zero + ",", text)
                 self.assertIn("(0x0009, 0x000D)", text)
                 self.assertIn("(0x3000, 0x3000)", text)
-        grant = self.tables[1][1]
+        grant = self.tables[0][1]
         self.assertIn('(0x2028, 0x2028, "Zl")', grant)
         self.assertIn('(0x2029, 0x2029, "Zp")', grant)
 
     def test_runs_retain_a_final_scalar_and_preserve_values(self):
-        eaa, grant = (item[0] for item in self.tables)
-        self.assertEqual(eaa["ranges"](lambda ch: ord(ch) == 0x10FFFF), [(0x10FFFF, 0x10FFFF)])
+        grant = self.tables[0][0]
         self.assertEqual(grant["runs"](lambda ch: ord(ch) == 0x10FFFF),
                          [(0, 0x10FFFE, False), (0x10FFFF, 0x10FFFF, True)])
         self.assertEqual(grant["category_class"]("A"), "L")

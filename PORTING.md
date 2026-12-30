@@ -4,7 +4,7 @@ This repository retains a small set of Python and PowerShell scripts alongside i
 
 ## Ported utility scripts
 
-- `packages/monthly-close-control-plane/examples/close_loop.rs` runs the local monthly review and gateway example on Windows and Linux. The Windows `close-loop.ps1` entry point also supports existing installations that have only the two component executables.
+- `packages/monthly-close-control-plane/examples/close_loop.rs` runs the local monthly review and pack-verification loop on Windows and Linux. The Windows `close-loop.ps1` entry point also supports installations that have `close-control` installed without the driver or toolchain.
 
 - `apps/grant-acquittal-workpapers/examples/setup_utility.rs` (`[[example]]` target `setup_utility`): Rust port of `apps/grant-acquittal-workpapers/setup_utility.py`, which it replaced. Uses the crate's existing `pyjson`, `oserror` and `argtheme` modules with zero new `Cargo.lock` dependencies, enforces workspace and `--summary` isolation, invokes the Rust `utility_workflows` example when present in the target pipeline checkout and falls back to `utility_workflows.py` when replaying older pipeline commits.
 - `packages/monthly-close-control-plane/examples/utility_results.rs` and `packages/monthly-close-control-plane/examples/utility_workflows.rs` (`[[example]]` target `utility_workflows`): Rust port of `examples/utility_results.py` and `examples/utility_workflows.py`. Reuses the crate's `pyjson`, `pypath`, `decimal` and `sha2` helpers with zero new `Cargo.lock` dependencies, kills each timed-out or failed subprocess with its descendants (a POSIX session and `killpg` on Unix, a job object on Windows) and preserves the source mutation guard and provenance checks.
@@ -33,7 +33,6 @@ This repository retains a small set of Python and PowerShell scripts alongside i
 
 - `adapters/accounting-excel-toolkit/tools/benchmark_aged_review.py`: measures the frozen Python reference implementations under `tests/differential/python_reference/` (`debtor_evidence.py`, `xero_aged_receivables.py`) using CPython `tracemalloc` (`peak_traced_python_bytes`). See `adapters/accounting-excel-toolkit/PORTING.md`.
 - `apps/grant-acquittal-workpapers/tools/gen_unicode_tables.py`
-- `packages/elizabeth-anne-alexander/tools/gen_unicode_tables.py`
 - `packages/evatt/tools/gen_unicode_tables.py`
 - `packages/evatt/tools/gen_unicode_cases.py`
 - `packages/evatt/tools/gen_patterns.py`

@@ -2,7 +2,6 @@
 
 | Cargo package | Executables |
 | --- | --- |
-| `elizabeth-anne-alexander` | `elizabeth-anne-alexander` |
 | `monthly-close-control-plane` | `close-control` |
 | `review-ready-gate` | `review-ready` |
 | `xero-trial-balance-export` | `export-tb` and `xero-tb-auth` |

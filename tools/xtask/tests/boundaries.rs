@@ -101,7 +101,6 @@ const PYTHON_NETWORK_MODULES: &[&str] = &[
 
 const SIBLING_PYTHON_PACKAGES: &[&str] = &[
     "accounting_excel_toolkit",
-    "elizabeth_anne_alexander",
     "evatt",
     "grant_acquittal_workpapers",
     "monthly_close_control_plane",
@@ -744,7 +743,7 @@ fn nested_workflow_violations(paths: &[String]) -> Vec<String> {
 #[test]
 fn offline_components_have_no_network_dependencies_or_imports() {
     let components = component_roots();
-    assert!(components.len() >= 8);
+    assert!(components.len() >= 7);
     let exporter = read(&components["packages/xero-trial-balance-export"].join("Cargo.toml"));
     assert!(!cargo_network_deps(&exporter).is_empty());
     for (comp_rel, comp_dir) in &components {

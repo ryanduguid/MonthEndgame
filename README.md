@@ -35,11 +35,12 @@ MonthEndgame is open source month-end close software for Australian accountants 
 - **Repeatable:** the same build and inputs write byte-identical packs, with SHA-256 digests of the inputs.
 - **Verifiable:** `close-control` and `review-ready` have executables for Linux, macOS and Windows, with signed `SHA256SUMS` and provenance.
 
-The 8 components are the exporter, deterministic close controls, a workpaper readiness gate, a
-ledger review gate, an Excel toolkit, a Power BI project, grant acquittal workpapers and evatt, a
-local pseudonymisation tool. Local files and commands join them, not a shared runtime, and each
-keeps its own distribution name, version, licence and command. None approves a close, locks a
-period or lodges anything: see [Limits](#limits).
+The 7 active components are the exporter, deterministic close controls, a workpaper readiness
+gate, an Excel toolkit, a Power BI project, grant acquittal workpapers and evatt, a local
+pseudonymisation tool. The Xero Ledger Review Gate (`elizabeth-anne-alexander`) is retired;
+`1.0.0` is its final version and its releases remain available. Local files and commands join
+the components, not a shared runtime, and each keeps its own distribution name, version, licence
+and command. None approves a close, locks a period or lodges anything: see [Limits](#limits).
 
 **Start here:** [review-pack contract](#review-pack-contract) ·
 [status meanings](#status-contract) ·
@@ -127,7 +128,7 @@ From `monthly-close-control-plane/v1.7.0`, each release tag ships the installers
 
 `SHA256SUMS` checks download integrity against the release asset list whilst publisher provenance authentication comes from GitHub's immutable-release and build provenance attestations. Pass `--verify-attestation` (`sh packages/monthly-close-control-plane/install.sh --verify-attestation`) or `-VerifyAttestation` (`.\packages\monthly-close-control-plane\install.ps1 -VerifyAttestation`) with the GitHub CLI (`gh`) to verify GitHub provenance attestations for both `SHA256SUMS` and the archive before extraction, or run the full commit-pinned recipe in [RELEASING.md](packages/monthly-close-control-plane/RELEASING.md#verify-a-release).
 
-Install `review-ready`, `evatt`, `elizabeth-anne-alexander` and the Xero exporter's `export-tb` and `xero-tb-auth` from their GitHub releases (or crates.io where listed below), as each component's README or `RELEASING.md` describes. For another platform, or for `grant-workpaper`, which has no release, build from a checkout with Rust. From `packages/monthly-close-control-plane`, run `cargo install --locked --path . --bin close-control`. Each component's README gives its own command.
+Install `review-ready`, `evatt` and the Xero exporter's `export-tb` and `xero-tb-auth` from their GitHub releases (or crates.io where listed below), as each component's README or `RELEASING.md` describes. For another platform, or for `grant-workpaper`, which has no release, build from a checkout with Rust. From `packages/monthly-close-control-plane`, run `cargo install --locked --path . --bin close-control`. Each component's README gives its own command.
 
 ## Reproduce the sample pack
 
@@ -157,7 +158,7 @@ Reproduce the fictional BAS packs locally in [the Workpaper Review Gate examples
 
 Every invented entity the components share, and the proposal to consolidate them into one fabricated firm, is recorded in [docs/fabricated-firm.md](docs/fabricated-firm.md).
 
-A firm keeping an AI register can draw on the supplier information for evatt, the Xero Ledger Review Gate and the Workpaper Review Gate in [docs/ai-register-entries.md](docs/ai-register-entries.md).
+A firm keeping an AI register can draw on the supplier information for evatt and the Workpaper Review Gate in [docs/ai-register-entries.md](docs/ai-register-entries.md).
 
 <details>
 <summary>Setup, component identities, releases and the exporter data contract</summary>
@@ -170,16 +171,17 @@ The canonical GitHub repository is
 | Xero Trial Balance Export | `packages/xero-trial-balance-export/` | native Rust commands `export-tb` and `xero-tb-auth`; the only OAuth, Xero and network producer | 1.0.5 | 1.0.5 on GitHub, 1.0.3 on crates.io and PyPI |
 | Workpaper Review Gate | `packages/review-ready-gate/` | native Rust command `review-ready`; Python runtime and import API removed | 1.5.1 | 1.5.1 on GitHub, 1.5.0 on crates.io and 1.4.2 on PyPI |
 | Monthly Close Controls | `packages/monthly-close-control-plane/` | native Rust command `close-control`; Python runtime and import API removed | 2.2.0 | 2.2.0 on GitHub, 2.1.0 on crates.io and 1.9.0 on PyPI |
-| Xero Ledger Review Gate | `packages/elizabeth-anne-alexander/` | native Rust command `elizabeth-anne-alexander`; Python runtime and import API removed | 1.0.0 | 1.0.0, native, GitHub release, PyPI and crates.io |
 | Accounting Excel Toolkit | `adapters/accounting-excel-toolkit/` | source-archive adapter `accounting-excel-toolkit` (Power Query and VBA) | 1.1.1 | 1.1.1, GitHub release archive |
 | Australian Accounting Power BI | `apps/australian-accounting-power-bi/` | PBIP reference application | 1.0.0 | none |
 | Grant Acquittal Workpapers | `apps/grant-acquittal-workpapers/` | Rust command `grant-workpaper`, built with cargo | 0.2.0 | none |
 | evatt | `packages/evatt/` | Rust binary `evatt`; a local pseudonymisation boundary with no network step | 1.0.1 | 1.0.1 on GitHub |
 
+The Xero Ledger Review Gate (`elizabeth-anne-alexander`) is retired and `1.0.0` is its last version. Its existing GitHub releases, tags, PyPI files and crates.io package stay published and nothing is yanked.
+
 Data flows in one direction. The exporter (or a manual Excel export) produces the 10-column
 Xero trial-balance file, and the readiness gate checks supplied pack files and flags whether
 a pack is ready for review without blocking human review or approving the pack. Monthly close
-then surfaces exceptions, and the ledger-review boundary or Power BI consumes the result.
+then surfaces exceptions, and Power BI consumes the result.
 evatt works separately: it pseudonymises Markdown locally before an operator hands it to an
 external model. It does not read trial balances.
 Only the read-only Xero exporter may touch OAuth, Xero, HTTP or credentials. Every other
@@ -190,8 +192,8 @@ guarantee does not cover them.
 
 You may use de-identified client figures in these tools. If you connect one to a cloud
 AI app, its provider receives the inputs and results, so get the client's permission
-first. Never send it tax file numbers. evatt and the ledger review gate set stricter
-limits, given in their own READMEs.
+first. Never send it tax file numbers. evatt and the Xero exporter set further limits,
+given in their own READMEs.
 
 Directory names follow each component's normalised distribution name so that the reviewed
 Release Policy identity gate (directory leaf, `tag-prefix` and distribution name must agree)
@@ -212,7 +214,7 @@ Each active release caller uses its own namespaced annotated tag, `<component>/v
 through a root caller pinned to a Release Policy commit:
 `434f8fa18424aec114b7526a7e48ae410af82410`, the commit that verifies v0.20.0's
 downloads. `accounting-excel-toolkit/v*` calls the
-source-archive workflow. `elizabeth-anne-alexander/v*`, `evatt/v*`,
+source-archive workflow. `evatt/v*`,
 `monthly-close-control-plane/v*`, `review-ready-gate/v*` and
 `xero-trial-balance-export/v*` call the native binary workflow, which publishes the component's commands for Linux, macOS
 and Windows (x86_64 and arm64) with source archives, SBOMs, `SHA256SUMS` and signed provenance.
@@ -222,12 +224,12 @@ distribution name or archive stem. Each component's `RELEASING.md` describes its
 is the only difference. `IMPORTS.md` lists the callers and publisher environments.
 To check a downloaded release's checksum and SLSA provenance, follow [Verify a release](https://github.com/ryanduguid/release-policy/blob/main/docs/verify-a-release.md).
 
-The 4 crates.io Rust components are published to crates.io by hand from their signed tags; the release
+The 3 active crates.io Rust components are published to crates.io by hand from their signed tags; the release
 workflows upload nothing to crates.io. evatt sets `publish = false` and `crate-registry: none`, so
 nothing is published to crates.io or PyPI. evatt 0.2.0 was released on GitHub only, never on PyPI.
 
 Xero exporter 1.0.3, Workpaper Review Gate 1.4.2, Monthly Close Controls 1.9.0 and the
-ledger review gate 1.0.0 are the final PyPI releases. Their wheels hold the GitHub release's
+retired Xero Ledger Review Gate 1.0.0 are the final PyPI releases. Their wheels hold the GitHub release's
 executables, unchanged, and no Python modules, as does Monthly Close Controls 1.8.1. The
 earlier PyPI versions (up to 0.1.15, 0.3.0, 0.2.0 and 0.2.6) are Python distributions that
 predate the native commands documented here. Later versions are not published to PyPI.
@@ -238,7 +240,7 @@ predate the native commands documented here. Later versions are not published to
 `xero-tb-csv.v1` corpus: the exact 10-column schema, 3 fabricated fixtures, the expected
 accept and reject results and `SHA256SUMS`. It is test and data input only and adds no shared
 runtime package. The `tests/joined-conformance` crate and the
-`joined-conformance.yml` workflow run the exporter runner and all 3 offline review
+`joined-conformance.yml` workflow run the exporter runner and both active offline review
 implementations against it. [`tests/joined-conformance/fixtures/`](tests/joined-conformance/fixtures/README.md)
 adds fabricated vectors for quoted CSV, leading-zero codes, Unicode text and numeric
 spellings, and records where the consumers differ.
@@ -308,17 +310,10 @@ records that commit; any other value fails the build. Without it, a full lowerca
 | `producer` | The component, version, commit or `unknown`, and pack contract that wrote the pack; absent from contract 1 packs. |
 | `redacted_credentials` | How many credential-shaped input values, such as a token pasted into an account name, were replaced by a numbered marker, `[REDACTED credential 1]` onwards, as the sources were read; absent when none were. |
 
-### Ledger-review evidence
-
-The ledger-review boundary is not a review pack and does not use `PackState`. It writes a model
-result, reviewer evidence and a digest-bound receipt. The receipt records a supplied human
-decision without making that decision for the reviewer.
-
 ## Status contract
 
 In this repository, pack state means the Monthly Close `PackState`; its value is exactly `PASS`,
-`REVIEW` or `BLOCKED`. Review Ready Gate emits a separate `ReadinessStatus`, and the ledger
-gateway uses result and receipt statuses rather than pack states.
+`REVIEW` or `BLOCKED`. Review Ready Gate emits a separate `ReadinessStatus`.
 
 | Output | Status domain | Value | Meaning |
 |---|---|---|---|
@@ -328,9 +323,6 @@ gateway uses result and receipt statuses rather than pack states.
 | Monthly Close Control Plane | `PackState` | `PASS` | No configured exception requires review. |
 | Monthly Close Control Plane | `PackState` | `REVIEW` | One or more bounded exceptions need human review. |
 | Monthly Close Control Plane | `PackState` | `BLOCKED` | An integrity or input condition prevents a reliable result. |
-| Elizabeth Anne Alexander model result | gateway result status | `REVIEW_READY` | Bounded evidence is ready for a human decision. |
-| Elizabeth Anne Alexander receipt | decision-receipt status | `DECISION_RECORDED` | Every supplied finding decision has been recorded. |
-| Elizabeth Anne Alexander receipt | decision-receipt status | `PARTIAL_DECISION_RECORDED` | At least one finding still has no supplied human decision. |
 
 ## Exit-code contract
 
@@ -339,8 +331,7 @@ and exit `1` means malformed input or an operational error. For `close-control r
 `workbench`, exit `0` means `PASS`, exit `2` means `REVIEW` or `BLOCKED`, and exit `1`
 means malformed input, invalid configuration or an unwritable output. The read-only
 `close-control view` exits `0` only after verified display and `1` on verification failure.
-The exporter and ledger-review commands document their command-specific exits in their
-component READMEs.
+The exporter documents its command-specific exits in its component README.
 
 The read-only [close review queue](packages/monthly-close-control-plane/docs/review-queue.md)
 also exits `0` after verified display and `1` for invalid arguments or verification

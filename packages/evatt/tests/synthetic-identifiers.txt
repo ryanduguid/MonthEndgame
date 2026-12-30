@@ -31,9 +31,6 @@ apps/australian-accounting-power-bi/samples/shared-review-case.json acn 51048322
 packages/evatt/tests/data/float_repr.txt acn 135242732 a float exponent and the next line's hex bits, not an identifier
 packages/evatt/tests/data/float_repr.txt acn 972065339 hex float bits, not an identifier
 packages/evatt/tests/data/float_repr.txt acn 122598565 a float exponent and the next line's hex bits, not an identifier
-packages/elizabeth-anne-alexander/tests/data/float_repr.txt acn 135242732 a float exponent and the next line's hex bits, not an identifier
-packages/elizabeth-anne-alexander/tests/data/float_repr.txt acn 972065339 hex float bits, not an identifier
-packages/elizabeth-anne-alexander/tests/data/float_repr.txt acn 122598565 a float exponent and the next line's hex bits, not an identifier
 apps/grant-acquittal-workpapers/tests/data/float_repr.txt acn 135242732 a float exponent and the next line's hex bits, not an identifier
 apps/grant-acquittal-workpapers/tests/data/float_repr.txt acn 972065339 hex float bits, not an identifier
 apps/grant-acquittal-workpapers/tests/data/float_repr.txt acn 122598565 a float exponent and the next line's hex bits, not an identifier

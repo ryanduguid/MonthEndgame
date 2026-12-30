@@ -1,7 +1,8 @@
 # MonthEndgame agent instructions
 
-This repository is the local assembly of MonthEndgame: 8 independently
-versioned components joined only by local files and commands. Its canonical GitHub repository
+This repository is the local assembly of MonthEndgame: 7 active independently
+versioned components joined only by local files and commands (the Xero Ledger Review Gate
+was retired after `1.0.0`). Its canonical GitHub repository
 is `ryanduguid/MonthEndgame`.
 Follow the closest component `AGENTS.md`, `CONTRIBUTING.md` or `README.md` for component work.
 These repository-wide rules apply everywhere:
@@ -16,8 +17,7 @@ These repository-wide rules apply everywhere:
 - Roles stay separate. The readiness gate emits `READY`, `NOT_READY` or `BLOCKED` and
   decides whether a pack reaches review. Monthly close emits `PASS`, `REVIEW` or `BLOCKED`
   (exit 0 only for `PASS`, exit 2 for `REVIEW` or `BLOCKED`, exit 1 for malformed input) and
-  surfaces exceptions. Ledger review produces `REVIEW_READY` evidence and a
-  `DECISION_RECORDED` receipt. None of them approves accounting, posts a journal, makes a
+  surfaces exceptions. None of them approves accounting, posts a journal, makes a
   payment, lodges a return or locks a period.
 - Preserve every distribution name, import package, command, exit code, file schema,
   version, licence and component lockfile. Production code must not import a sibling
@@ -25,8 +25,7 @@ These repository-wide rules apply everywhere:
   Python component importable from every other; that is a convenience for tests, not a
   licence to depend on a sibling. The owner made one exception on 11 October 2026: the
   Xero Ledger Review Gate became a Rust binary in 1.0.0 and has no Python import package;
-  its command, exit codes and file formats are unchanged. Its release caller publishes the
-  `elizabeth-anne-alexander` executable through `release-binary.yml`.
+  that component is now retired with 1.0.0 as its final version.
   The owner authorised the same binary-only major-version exception for evatt
   1.0.0 on 13 October 2026. Its Python import and map-writing facility are removed;
   its CLI contracts remain, with the documented version and failure-path changes.
@@ -115,7 +114,6 @@ Run every check from the owning component directory with its documented commands
 | Xero Trial Balance Export | `packages/xero-trial-balance-export/` | `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-features`, and the pinned Python 3.15 differential, on Linux and Windows |
 | Workpaper Review Gate | `packages/review-ready-gate/` | `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-features`, and its frozen Python 3.15 differential, on Linux and Windows |
 | Monthly Close Controls | `packages/monthly-close-control-plane/` | `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-features`, its frozen Python 3.15 differential and native binary smoke on Linux and Windows; RustSec dependency audit |
-| Xero Ledger Review Gate | `packages/elizabeth-anne-alexander/` | `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings` and `cargo test --locked`, on Linux and Windows; `tests/differential/differential.py` compares the binary with the 0.2.6 Python release |
 | Accounting Excel Toolkit | `adapters/accounting-excel-toolkit/` | `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-features`, `cargo run --locked --release --bin check-vba-encoding`, frozen Python 3.15 guard, account-transactions and aged-review differentials on Linux and Windows, and `python -B -m unittest discover -s tests -v`; optional `tools/native_excel_acceptance.ps1` on Windows with Excel |
 | Australian Accounting Power BI | `apps/australian-accounting-power-bi/` | `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-features`, and its frozen Python 3.15 workflow differential on Linux and Windows; `npm ci --ignore-scripts` then `npx --no-install powerbi-report-author validate australian-accounting-power-bi.Report` |
 | Grant Acquittal Workpapers | `apps/grant-acquittal-workpapers/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` for the Rust workpaper; `python -B -m unittest discover -s tests -v` for the Python differential test tools; both on Linux and Windows; Ruff from its `pyproject.toml` and mypy from its `mypy.ini` |
@@ -131,7 +129,7 @@ Ruff, mypy and unittest settings. The adapter's and applications' Rust crates
 run in `ci.yml`'s `rust` job. Power BI uses native commands for its generator,
 review workflow and both review producers; Python is retained for frozen oracles.
 
-A change to the shared Xero trial-balance contract directory (`contracts/xero-trial-balance-v1/`) must run the exporter, all 3 review packages,
+A change to the shared Xero trial-balance contract directory (`contracts/xero-trial-balance-v1/`) must run the exporter, both active review packages,
 the Excel adapter, Power BI structural validation and the joined conformance test. A change
 to the root `pyproject.toml`, `uv.lock` or `justfile` triggers every component workflow,
 because the root lock is what `uv run --locked` validates inside every component directory.
