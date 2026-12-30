@@ -129,7 +129,7 @@ Ruff, mypy and unittest settings. The adapter's and applications' Rust crates
 run in `ci.yml`'s `rust` job. Power BI uses native commands for its generator,
 review workflow and both review producers; Python is retained for frozen oracles.
 
-A change to the shared Xero trial-balance contract directory (`contracts/xero-trial-balance-v1/`) must run the exporter, both active review packages,
+A change to the shared Xero trial-balance contract directory (`contracts/xero-trial-balance-v1/`) runs the exporter, both active review packages,
 the Excel adapter, Power BI structural validation and the joined conformance test. A change
 to the root `pyproject.toml`, `uv.lock` or `justfile` triggers every component workflow,
 because the root lock is what `uv run --locked` validates inside every component directory.

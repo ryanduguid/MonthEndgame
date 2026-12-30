@@ -106,7 +106,7 @@ $ReviewArgs = @(
     "--output", $OutputDir
 )
 
-Write-Host "close-control review -> $OutputDir"
+Write-Output "close-control review -> $OutputDir"
 Invoke-NativeCli -CommandName "close-control" -ComponentRoot $RepoRoot -Arguments $ReviewArgs -Executable $close
 # 0 = PASS, 2 = REVIEW/BLOCKED pack. 1 is a malformed input or unusable --output.
 if ($LASTEXITCODE -notin 0, 2) {
@@ -118,7 +118,7 @@ $ViewArgs = @(
     "--pack-dir", $OutputDir
 )
 
-Write-Host "close-control view -> $OutputDir"
+Write-Output "close-control view -> $OutputDir"
 Invoke-NativeCli -CommandName "close-control" -ComponentRoot $RepoRoot -Arguments $ViewArgs -Executable $close
 if ($LASTEXITCODE -ne 0) {
     throw "close-control view failed with exit code $LASTEXITCODE."
