@@ -271,18 +271,14 @@ jobs:
           persist-credentials: false
       - name: Restore the xtask build cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        env:
-          RUSTUP_TOOLCHAIN: stable
         with:
           workspaces: tools/xtask
-          shared-key: xtask-stable
+          shared-key: xtask
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Every run tests the selector, the CA bundle record and the repository's
       # release, register and plugin consistency before selecting.
       - name: Verify path selection, the CA bundle record and repository consistency
         working-directory: tools/xtask
-        env:
-          RUSTUP_TOOLCHAIN: stable
         run: cargo test --locked --all-features
       - name: Select the changed components and their dependents
         id: select
@@ -339,8 +335,6 @@ jobs:
             apps/australian-accounting-power-bi: 72
             tools/xtask: 98
           CI_MATRIX_OS: "ubuntu-latest windows-latest"
-          # The runner image's stable Rust; tools/xtask pins its toolchain only for its own checks.
-          RUSTUP_TOOLCHAIN: stable
         run: cargo run --locked --quiet --manifest-path tools/xtask/Cargo.toml -- select-paths >> "$GITHUB_OUTPUT"
 
   rust:
@@ -441,7 +435,7 @@ jobs:
               ;;
           esac
           export CI_PATHS
-          RUSTUP_TOOLCHAIN=stable cargo run --locked --quiet --manifest-path tools/xtask/Cargo.toml -- select-paths >> "$GITHUB_OUTPUT"
+          cargo run --locked --quiet --manifest-path tools/xtask/Cargo.toml -- select-paths >> "$GITHUB_OUTPUT"
       - name: Restore the independent Power BI producers cache
         id: pbi-producers-cache
         if: matrix.package_dir == 'apps/australian-accounting-power-bi' && steps.windows-parity.outputs.run == 'true'

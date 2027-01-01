@@ -28,6 +28,4 @@ jobs:
       # PyPI lists for it; it cannot be pinned, because the newest release is
       # the point of the check.
       - name: Compare the embedded bundle with the current certifi release
-        env:
-          RUSTUP_TOOLCHAIN: stable
         run: cargo run --locked --quiet --manifest-path tools/xtask/Cargo.toml --features ca-bundle -- check-ca-bundle

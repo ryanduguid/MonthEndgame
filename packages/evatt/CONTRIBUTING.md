@@ -9,7 +9,7 @@ cargo test --locked --all-features
 cargo build --locked --release
 ```
 
-Rust 1.99.0 and Cargo are pinned in `rust-toolchain.toml`. Keep functions within
+Rust 1.101.0 and Cargo are pinned in `rust-toolchain.toml`. Keep functions within
 50 lines, enforced by Clippy. The default build produces only the `evatt`
 binary; `evatt-probe` requires the test-only `probe` feature.
 
