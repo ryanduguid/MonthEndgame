@@ -35,17 +35,14 @@ jobs:
           persist-credentials: false
       - name: Restore the xtask build cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        env:
-          RUSTUP_TOOLCHAIN: stable
         with:
           workspaces: tools/xtask
-          shared-key: xtask-stable
+          shared-key: xtask
           save-if: false
       - name: Verify aggregate gate checks
         env:
           POLICY_VERSION: "0.9.0"
           POLICY_SHA256: "d181319a7ac28508f138c138275458185f51a616eb3ba1f1c30cb6b06a431677"
-          RUSTUP_TOOLCHAIN: stable
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/release-policy-${POLICY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
@@ -55,8 +52,6 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" release-policy
           RELEASE_POLICY="$RUNNER_TEMP/release-policy" cargo test --locked --manifest-path tools/xtask/Cargo.toml --test ci_gates
       - name: Verify repository boundaries
-        env:
-          RUSTUP_TOOLCHAIN: stable
         run: cargo test --locked --manifest-path tools/xtask/Cargo.toml --test boundaries
       - name: Select affected checks
         id: select
@@ -84,8 +79,6 @@ jobs:
             uv.lock
             justfile
             tools/xtask/**
-          # The runner image's stable Rust; tools/xtask pins its toolchain only for its own checks.
-          RUSTUP_TOOLCHAIN: stable
         run: cargo run --locked --quiet --manifest-path tools/xtask/Cargo.toml -- select-paths >> "$GITHUB_OUTPUT"
 
   verify:
